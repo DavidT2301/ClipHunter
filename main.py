@@ -4,13 +4,17 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from social import upload_youtube
 
 BASE = Path(__file__).parent
-DATA = BASE / "data"
+DATA = Path(os.environ.get("CLIPHUNTER_DATA", str(BASE / "data")))
+DESKTOP = os.environ.get("CLIPHUNTER_DESKTOP") == "1"
+DESKTOP_BOOTSTRAP = os.environ.get("CLIPHUNTER_BOOTSTRAP", "")
+DESKTOP_COOKIE = secrets.token_urlsafe(32) if DESKTOP else ""
+DESKTOP_LOCK = threading.Lock()
 BUF, CLIPS, ASSETS = DATA / "buffer", DATA / "clips", DATA / "assets"
 SEG_SECONDS = 2
 BUFFER_SECONDS = 600  # cuánto se guarda hacia atrás (10 min)
@@ -20,23 +24,41 @@ for d in (BUF, CLIPS, ASSETS):
 app = FastAPI(title="ClipHunter")
 AUTH_USER = os.environ.get("CLIPHUNTER_USER", "admin")
 AUTH_PASSWORD = os.environ.get("CLIPHUNTER_PASSWORD") or secrets.token_urlsafe(24)
-if not os.environ.get("CLIPHUNTER_PASSWORD"):
+if not DESKTOP and not os.environ.get("CLIPHUNTER_PASSWORD"):
     print(f"ClipHunter login: {AUTH_USER} / {AUTH_PASSWORD}", flush=True)
 
 
 @app.middleware("http")
 async def authenticate(request, call_next):
+    # Desktop uses a one-time bootstrap and a session cookie; normal web mode stays unchanged.
+    if DESKTOP:
+        if request.headers.get("host") != os.environ.get("CLIPHUNTER_HOST"):
+            return JSONResponse({"detail": "Host no permitido"}, status_code=403)
+        if request.url.path == "/desktop-login":
+            global DESKTOP_BOOTSTRAP
+            with DESKTOP_LOCK:
+                token = request.query_params.get("token", "")
+                if not DESKTOP_BOOTSTRAP or not secrets.compare_digest(token.encode(), DESKTOP_BOOTSTRAP.encode()):
+                    return JSONResponse({"detail": "Acceso no permitido"}, status_code=403)
+                DESKTOP_BOOTSTRAP = ""
+            response = RedirectResponse("/", status_code=303)
+            response.set_cookie("cliphunter_session", DESKTOP_COOKIE, httponly=True, samesite="strict")
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Cache-Control"] = "no-store"
+            return response
     # Protect API, media, static content and documentation alike.
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
-    valid = False
-    if scheme.lower() == "basic":
+    valid = DESKTOP and secrets.compare_digest(request.cookies.get("cliphunter_session", "").encode(), DESKTOP_COOKIE.encode())
+    if not DESKTOP and scheme.lower() == "basic":
         try:
             raw = base64.b64decode(token, validate=True)
             user, sep, password = raw.partition(b":")
             valid = bool(sep) & secrets.compare_digest(user, AUTH_USER.encode()) & secrets.compare_digest(password, AUTH_PASSWORD.encode())
         except (ValueError, binascii.Error):
             pass
+    if DESKTOP and not valid:
+        return JSONResponse({"detail": "Acceso no permitido"}, status_code=403)
     if not valid:
         return JSONResponse({"detail": "Autenticación requerida"}, status_code=401,
                             headers={"WWW-Authenticate": 'Basic realm="ClipHunter", charset="UTF-8"', "Cache-Control": "no-store"})
@@ -64,6 +86,8 @@ async def no_cache_buffer(request, call_next):
 
 # ---------- utilidades ----------
 def run(cmd, **kw):
+    if os.name == "nt" and DESKTOP:
+        kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
 
 
@@ -73,7 +97,7 @@ def resolve_source(url: str):
     if direct or Path(url).exists():
         return [url]
     try:
-        r = run([sys.executable, "-m", "yt_dlp", "-f", "best[height<=1080]/best", "-g", "--no-playlist", url], timeout=60)
+        r = run(([str(BASE / "tools" / "yt-dlp.exe")] if getattr(sys, "frozen", False) else [sys.executable, "-m", "yt_dlp"]) + ["-f", "best[height<=1080]/best", "-g", "--no-playlist", url], timeout=60)
     except FileNotFoundError:
         raise HTTPException(500, "Falta yt-dlp. Instálalo con: py -m pip install -U yt-dlp")
     except subprocess.TimeoutExpired:
@@ -212,7 +236,8 @@ def load(req: LoadReq):
                 "-hls_list_size", str(BUFFER_SECONDS // SEG_SECONDS),
                 "-hls_flags", "delete_segments",
                 "-hls_segment_filename", str(BUF / "seg_%06d.ts"), str(BUF / "index.m3u8")]
-        proc = subprocess.Popen(cmd, stderr=open(DATA / "ffmpeg.log", "wb"))
+        with open(DATA / "ffmpeg.log", "wb") as log:
+            proc = subprocess.Popen(cmd, stderr=log, creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" and DESKTOP else 0)
     return {"ok": True}
 
 
@@ -648,8 +673,14 @@ def _shutdown():
 
 @app.get("/")
 def index():
+    if DESKTOP:
+        html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(html.replace("https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js", "/vendor/hls.min.js"))
     return FileResponse(BASE / "static" / "index.html")
 
+
+if (BASE / "static" / "hls.min.js").is_file():
+    app.mount("/vendor", StaticFiles(directory=BASE / "static"))
 
 app.mount("/buffer", StaticFiles(directory=BUF))
 app.mount("/files", StaticFiles(directory=CLIPS))

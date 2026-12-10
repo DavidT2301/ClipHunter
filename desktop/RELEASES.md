@@ -9,3 +9,7 @@ Obtain a publicly trusted code-signing certificate (a self-signed certificate is
 ## Release
 
 For a signed production release, after signing and verifying every executable, smoke-test on Windows with Smart App Control enabled. Create a non-draft, non-prerelease GitHub Release tagged vX.Y.Z; attach the signed installer as ClipHunter-Desktop-Setup-x64.exe. Use the same numeric version in updater.py and desktop/setup.iss before building. GitHub supplies the asset SHA-256 digest. Confirm the release is accessible without private credentials before testing. A private repository requires a separate authenticated distribution design; never embed a GitHub token. Check and install from a previous signed build, including rejection of wrong publisher/digest, and preservation of LOCALAPPDATA/ClipHunterDesktop/data.
+
+## 0.6.1
+
+Update discovery retries transient network failures, distinguishes HTTP/network/metadata errors, and offers the official release page on failure. Failed Authenticode checks remain untrusted without blocking discovery. Diagnostics are written to a bounded updates.log in the local data directory. Automatic installation still requires valid matching signatures.

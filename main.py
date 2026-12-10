@@ -252,8 +252,17 @@ def check_update():
         release = updater.release_info()
         return {"current": updater.VERSION, "available": release["version"] if release else None,
                 "trusted": bool(updater.current_signer()), "release_url": updater.RELEASE_PAGE}
-    except Exception:
-        raise HTTPException(503, "No se pudo consultar las actualizaciones")
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning("Update check failed", exc_info=True)
+        from urllib.error import HTTPError, URLError
+        if isinstance(exc, HTTPError):
+            message = f"GitHub no respondió correctamente (HTTP {exc.code}). Intenta más tarde."
+        elif isinstance(exc, (URLError, TimeoutError, ConnectionError)):
+            message = "No se pudo conectar con GitHub. Revisa tu conexión e intenta de nuevo."
+        else:
+            message = "No se pudo validar la información de la actualización."
+        raise HTTPException(503, message) from exc
 
 @app.post("/api/updates/prepare")
 def prepare_update():

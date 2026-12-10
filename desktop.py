@@ -19,6 +19,17 @@ def main():
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
     data = Path(os.environ["LOCALAPPDATA"]) / "ClipHunterDesktop" / "data"
     data.mkdir(parents=True, exist_ok=True)
+    import logging
+    from logging.handlers import RotatingFileHandler
+    try:
+        handler = RotatingFileHandler(data / "updates.log", maxBytes=256_000, backupCount=1, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        for name in ("updater", "main"):
+            logger = logging.getLogger(name)
+            logger.addHandler(handler)
+            logger.setLevel(logging.WARNING)
+    except OSError:
+        pass
     os.environ["PATH"] = str(base / "tools") + os.pathsep + os.environ.get("PATH", "")
     os.environ["CLIPHUNTER_DESKTOP"] = "1"
     os.environ["CLIPHUNTER_DATA"] = str(data)

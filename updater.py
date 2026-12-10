@@ -7,9 +7,12 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+import logging
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 REPO = "DavidT2301/ClipHunter"
 RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASE_PAGE = f"https://github.com/{REPO}/releases"
@@ -24,14 +27,23 @@ def version_tuple(value):
 
 def release_info():
     req = Request(RELEASE_API, headers={"User-Agent": "ClipHunter-Updater", "Accept": "application/vnd.github+json"})
-    from urllib.error import HTTPError
-    try:
-        with urlopen(req, timeout=15) as response:
-            release = json.loads(response.read(2_000_000))
-    except HTTPError as exc:
-        if exc.code == 404:
-            return None
-        raise
+    for attempt in range(3):
+        try:
+            with urlopen(req, timeout=10) as response:
+                release = json.loads(response.read(2_000_000))
+            break
+        except HTTPError as exc:
+            if exc.code == 404:
+                return None
+            if exc.code not in (408, 429, 500, 502, 503, 504) or attempt == 2:
+                raise
+            # Respect server rate limiting rather than retrying too early.
+            if exc.headers and exc.headers.get("Retry-After"):
+                raise
+        except (URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+        time.sleep(0.5 * 2 ** attempt)
     tag = release.get("tag_name", "")
     if release.get("draft") or release.get("prerelease") or version_tuple(tag) <= version_tuple(VERSION):
         return None
@@ -65,7 +77,11 @@ def signer(path):
     return value if result.returncode == 0 and re.fullmatch(r"[0-9a-f]{64}", value) else None
 
 def current_signer():
-    return signer(Path(sys.executable)) if getattr(sys, "frozen", False) else None
+    try:
+        return signer(Path(sys.executable)) if getattr(sys, "frozen", False) else None
+    except (OSError, subprocess.SubprocessError, KeyError):
+        logging.getLogger(__name__).warning("Authenticode verification unavailable", exc_info=True)
+        return None
 
 def download_verified(release, directory):
     trusted = current_signer()

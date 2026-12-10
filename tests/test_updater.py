@@ -42,9 +42,22 @@ class UpdateTests(unittest.TestCase):
             release["prerelease"]=True
             self.assertIsNone(updater.release_info())
             release["prerelease"]=False
-            release["tag_name"]="v0.6.0"
+            release["tag_name"]="v"+updater.VERSION
             self.assertIsNone(updater.release_info())
             release["tag_name"]=tag
             asset["digest"]=None
             with self.assertRaises(ValueError):
                 updater.release_info()
+
+    def test_transient_network_retry(self):
+        from urllib.error import URLError
+        import json
+        payload = {"tag_name": "v"+updater.VERSION, "assets": []}
+        with patch("updater.urlopen", side_effect=[URLError("temporary"), io.BytesIO(json.dumps(payload).encode())]) as network, patch("updater.time.sleep"):
+            self.assertIsNone(updater.release_info())
+            self.assertEqual(network.call_count, 2)
+
+    def test_signer_failure_does_not_block_discovery(self):
+        import subprocess
+        with patch.object(updater.sys, "frozen", True, create=True), patch("updater.signer", side_effect=subprocess.TimeoutExpired("powershell", 30)):
+            self.assertIsNone(updater.current_signer())

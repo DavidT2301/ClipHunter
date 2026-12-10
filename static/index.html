@@ -749,7 +749,7 @@ $('tour').addEventListener('cancel',e=>{e.preventDefault();closeTour()});
 function applyTheme(theme){document.documentElement.dataset.theme=theme;$('theme-toggle').textContent=theme==='dark'?'Modo claro':'Modo oscuro'}
 $('theme-toggle').onclick=async()=>{try{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';await api('/api/preferences/theme',{theme},'PUT');applyTheme(theme)}catch(e){say(e.message,1)}};
 $('update-check').onclick=async()=>{
-  const b=$('update-check');b.disabled=true;
+  const b=$('update-check');b.disabled=true;say('Buscando actualizaciones…');
   try{
     const x=await api('/api/updates');
     if(!x.available){say('ClipHunter '+x.current+' · No hay una versión nueva publicada.');return}
@@ -757,7 +757,7 @@ $('update-check').onclick=async()=>{
     if(!window.confirm('Descargar ClipHunter '+x.available+'? Guarda tus cambios.'))return;
     saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}say('Descargando y verificando la actualización…');
     await api('/api/updates/prepare',{});say('Actualización verificada. Cierra ClipHunter para abrir el instalador.');
-  }catch(e){say(e.message,1)}finally{b.disabled=false}
+  }catch(e){say(e.message,1);if(window.confirm('No se pudo completar la comprobación. ¿Abrir las descargas oficiales?'))window.open('https://github.com/DavidT2301/ClipHunter/releases','_blank')}finally{b.disabled=false}
 };
 async function startWorkspace(){
   accountReady=true;

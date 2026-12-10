@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from social import upload_youtube
 
 BASE = Path(__file__).parent
 DATA = BASE / "data"
@@ -601,6 +602,43 @@ def render_export(r: ExportReq):
         (DATA / "export_error.log").write_text(res.stderr, encoding="utf-8")
         raise HTTPException(500, "Error al exportar: " + res.stderr[-300:])
     return {"url": f"/files/{out.name}", "duration": probe_duration(out), "encoder": encoder}
+
+
+class PublishReq(BaseModel):
+    filename: str = Field(pattern=r"^export_[a-f0-9]{8}_[a-f0-9]{32}\.mp4$")
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=5000)
+    confirmed: bool = False
+
+
+publish_lock = threading.Lock()
+
+
+@app.get("/api/publish/status")
+def publish_status():
+    return {"youtube": bool(os.getenv("CLIPHUNTER_YOUTUBE_TOKEN"))}
+
+
+@app.post("/api/publish/youtube")
+def publish_youtube(r: PublishReq):
+    if not r.confirmed:
+        raise HTTPException(400, "Confirma la subida privada.")
+    token = os.getenv("CLIPHUNTER_YOUTUBE_TOKEN")
+    if not token:
+        raise HTTPException(503, "Configura un token OAuth de YouTube.")
+    path = CLIPS / r.filename
+    if not path.is_file():
+        raise HTTPException(404, "Exportación no encontrada.")
+    if not publish_lock.acquire(blocking=False):
+        raise HTTPException(429, "Ya hay una subida en curso.")
+    try:
+        video_id = upload_youtube(path, token, r.title, r.description)
+        return {"id": video_id, "privacy": "private"}
+    except Exception:
+        # Never expose tokens, upload session URLs or raw provider responses.
+        raise HTTPException(502, "YouTube no confirmó la subida. Revisa YouTube Studio antes de reintentar.")
+    finally:
+        publish_lock.release()
 
 
 @app.on_event("shutdown")

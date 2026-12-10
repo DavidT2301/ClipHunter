@@ -6,6 +6,7 @@ on:
     paths: [".github/workflows/windows-msix.yml", "desktop/store/**", "desktop.py", "main.py", "static/**"]
 permissions:
   contents: read
+  actions: read
 jobs:
   package:
     runs-on: windows-latest
@@ -19,36 +20,26 @@ jobs:
         run: |
           python -m pip install -r desktop/store/requirements-lock.txt
           python -m pip check
-      - name: Restore verified media build
-        id: media-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            tools/ffmpeg.exe
-            tools/ffprobe.exe
-            tools/LICENSE
-            static/native-licenses/*.txt
-            vendor/ffmpeg-corresponding-source.tar.gz
-            vendor/media-manifest.json
-          key: media-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/store/build-media.ps1', 'desktop/store/media_archive.py') }}
-      - name: Build redistributable media tools
-        if: steps.media-cache.outputs.cache-hit != 'true'
+      - name: Retrieve and verify identical 0.7.1 media build
         shell: pwsh
-        run: ./desktop/store/build-media.ps1
-      - name: Verify media build integrity
-        run: python desktop/store/media_archive.py verify
-      - name: Save verified media build
-        if: steps.media-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            tools/ffmpeg.exe
-            tools/ffprobe.exe
-            tools/LICENSE
-            static/native-licenses/*.txt
-            vendor/ffmpeg-corresponding-source.tar.gz
-            vendor/media-manifest.json
-          key: ${{ steps.media-cache.outputs.cache-primary-key }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh run download 48632056874 --repo "$env:GITHUB_REPOSITORY" --name ClipsHunter-Store-QA-MSIX --dir prior
+          if ($LASTEXITCODE -ne 0) { throw 'Artifact download failed' }
+          $package = 'prior/release/ClipsHunter-0.7.1-x64.msix'
+          if ((Get-FileHash $package -Algorithm SHA256).Hash -ne '237e05fc1b3f89f1e3705b0be4bc052f860942b1cea2ed21126b93d997a2057a') { throw 'Original MSIX hash mismatch' }
+          python -c "import zipfile,pathlib; z=zipfile.ZipFile(r'prior/release/ClipsHunter-0.7.1-x64.msix'); pathlib.Path('tools').mkdir(exist_ok=True); [(pathlib.Path('tools') / n).write_bytes(z.read('_internal/tools/'+n)) for n in ('ffmpeg.exe','ffprobe.exe','LICENSE')]"
+          if ($LASTEXITCODE -ne 0) { throw 'Extraction failed' }
+          if ((Get-FileHash tools/ffmpeg.exe -Algorithm SHA256).Hash -ne '40f4f63a143ff086258a1d24a4f730bd0e30a97f32152009f4a6d77488836ac7') { throw 'FFmpeg mismatch' }
+          if ((Get-FileHash tools/ffprobe.exe -Algorithm SHA256).Hash -ne 'f5867c49f32e342974f8bd1c8eae708965002103d80e14289fe51988a613616e') { throw 'FFprobe mismatch' }
+          if ((Get-FileHash prior/vendor/ffmpeg-corresponding-source.tar.gz -Algorithm SHA256).Hash -ne 'c66571492486ede512022804ba2a36cade60b41df0fb4a16050ce9765b9efe80') { throw 'Source mismatch' }
+          New-Item -ItemType Directory -Force -Path vendor, static/native-licenses | Out-Null
+          Copy-Item prior/vendor/ffmpeg-corresponding-source.tar.gz vendor/
+          Copy-Item prior/static/native-licenses/*.txt static/native-licenses/
+          python desktop/store/media_archive.py record
+          python desktop/store/media_archive.py verify
       - name: Obtain redistributable runtime and media tools
         shell: pwsh
         run: |

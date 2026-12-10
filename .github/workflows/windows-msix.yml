@@ -2,7 +2,7 @@ name: ClipsHunter Microsoft Store MSIX
 on:
   workflow_dispatch:
   push:
-    branches: [main, store-msix, store-msix-0.7.2]
+    branches: [main, store-msix, store-msix-0.7.2, store-msix-0.7.3]
     paths: [".github/workflows/windows-msix.yml", "desktop/store/**", "desktop.py", "main.py", "static/**"]
 permissions:
   contents: read
@@ -76,11 +76,17 @@ jobs:
       - name: Build Store QA package
         shell: pwsh
         run: ./desktop/store/build.ps1
+      - name: Check differential update blocks against 0.7.1 baseline
+        shell: pwsh
+        run: |
+          python desktop/store/compare_blocks.py prior/release/ClipsHunter-0.7.1-x64.msix release/ClipsHunter-0.7.3-x64.msix | Tee-Object -FilePath release/differential-report.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Block map comparison failed' }
       - uses: actions/upload-artifact@v5
         with:
           name: ClipsHunter-Store-QA-MSIX
           path: |
-            release/ClipsHunter-0.7.2-x64.msix
+            release/ClipsHunter-0.7.3-x64.msix
+            release/differential-report.txt
             vendor/ffmpeg-corresponding-source.tar.gz
             static/native-licenses/
             static/third-party-notices.txt
@@ -90,15 +96,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Path qa | Out-Null
-          Copy-Item release/ClipsHunter-0.7.2-x64.msix qa/ClipsHunter-0.7.2-x64-TEST.msix
+          Copy-Item release/ClipsHunter-0.7.3-x64.msix qa/ClipsHunter-0.7.3-x64-TEST.msix
           $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=BD31E370-E973-4DC5-BCDC-B2F6E1A914A0' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyExportPolicy NonExportable -HashAlgorithm SHA256 -NotAfter (Get-Date).AddDays(30)
           try {
             Export-Certificate -Cert $cert -FilePath qa/ClipsHunter-TEST.cer | Out-Null
             $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
             if (!$signtool) { throw 'SignTool missing' }
-            & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint qa/ClipsHunter-0.7.2-x64-TEST.msix
+            & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint qa/ClipsHunter-0.7.3-x64-TEST.msix
             if ($LASTEXITCODE -ne 0) { throw 'Signing failed' }
-            $signature = Get-AuthenticodeSignature qa/ClipsHunter-0.7.2-x64-TEST.msix
+            $signature = Get-AuthenticodeSignature qa/ClipsHunter-0.7.3-x64-TEST.msix
             if ($signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Wrong signer' }
             Get-FileHash qa/*.msix,qa/*.cer -Algorithm SHA256 | Format-List | Out-File qa/SHA256SUMS.txt
             @('Development certificate only; not for Partner Center.', 'Use a dedicated test machine. Trust the included public certificate only after checking the hash. Remove the certificate after testing.') | Out-File qa/README.txt -Encoding utf8
@@ -107,7 +113,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v5
         with:
-          name: ClipsHunter-0.7.2-TEST-signed
+          name: ClipsHunter-0.7.3-TEST-signed
           path: qa/
           retention-days: 7
           if-no-files-found: error

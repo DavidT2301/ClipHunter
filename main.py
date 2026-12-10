@@ -1,0 +1,524 @@
+"""ClipHunter - Fase 1: buffer en vivo, clips al instante, recorte y exportación vertical."""
+import re, shutil, subprocess, sys, threading, time, uuid, os, secrets, base64, binascii
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+BASE = Path(__file__).parent
+DATA = BASE / "data"
+BUF, CLIPS, ASSETS = DATA / "buffer", DATA / "clips", DATA / "assets"
+SEG_SECONDS = 2
+BUFFER_SECONDS = 600  # cuánto se guarda hacia atrás (10 min)
+for d in (BUF, CLIPS, ASSETS):
+    d.mkdir(parents=True, exist_ok=True)
+
+app = FastAPI(title="ClipHunter")
+AUTH_USER = os.environ.get("CLIPHUNTER_USER", "admin")
+AUTH_PASSWORD = os.environ.get("CLIPHUNTER_PASSWORD") or secrets.token_urlsafe(24)
+if not os.environ.get("CLIPHUNTER_PASSWORD"):
+    print(f"ClipHunter login: {AUTH_USER} / {AUTH_PASSWORD}", flush=True)
+
+
+@app.middleware("http")
+async def authenticate(request, call_next):
+    # Protect API, media, static content and documentation alike.
+    header = request.headers.get("Authorization", "")
+    scheme, _, token = header.partition(" ")
+    valid = False
+    if scheme.lower() == "basic":
+        try:
+            raw = base64.b64decode(token, validate=True)
+            user, sep, password = raw.partition(b":")
+            valid = bool(sep) & secrets.compare_digest(user, AUTH_USER.encode()) & secrets.compare_digest(password, AUTH_PASSWORD.encode())
+        except (ValueError, binascii.Error):
+            pass
+    if not valid:
+        return JSONResponse({"detail": "Autenticación requerida"}, status_code=401,
+                            headers={"WWW-Authenticate": 'Basic realm="ClipHunter", charset="UTF-8"', "Cache-Control": "no-store"})
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("Origin")
+        if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
+            return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+        if request.headers.get("Sec-Fetch-Site") == "cross-site":
+            return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+proc: Optional[subprocess.Popen] = None
+lock = threading.Lock()
+
+
+@app.middleware("http")
+async def no_cache_buffer(request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/buffer"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------- utilidades ----------
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
+
+
+def resolve_source(url: str):
+    """Devuelve 1 o 2 URLs directas (video, y audio si vienen separados)."""
+    direct = url.split("?")[0].lower().endswith((".m3u8", ".mp4", ".mkv", ".webm", ".ts"))
+    if direct or Path(url).exists():
+        return [url]
+    try:
+        r = run([sys.executable, "-m", "yt_dlp", "-f", "best[height<=1080]/best", "-g", "--no-playlist", url], timeout=60)
+    except FileNotFoundError:
+        raise HTTPException(500, "Falta yt-dlp. Instálalo con: py -m pip install -U yt-dlp")
+    except subprocess.TimeoutExpired:
+        raise HTTPException(400, "Tardó demasiado en abrir el link.")
+    lines = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    if r.returncode or not lines:
+        err = (r.stderr.strip().splitlines() or ["yt-dlp falló"])[-1]
+        raise HTTPException(400, f"No se pudo abrir el link: {err}")
+    return lines[:2]
+
+
+def read_segments():
+    p = BUF / "index.m3u8"
+    if not p.exists():
+        return []
+    segs, dur = [], None
+    for line in p.read_text().splitlines():
+        if line.startswith("#EXTINF:"):
+            dur = float(line[8:].split(",")[0])
+        elif line and not line.startswith("#") and dur is not None:
+            f = BUF / line
+            if f.exists():
+                segs.append((f, dur))
+            dur = None
+    return segs
+
+
+def probe_duration(path: Path) -> float:
+    r = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)])
+    try:
+        return round(float(r.stdout.strip()), 2)
+    except ValueError:
+        return 0.0
+
+
+def stop_buffer():
+    global proc
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    proc = None
+
+
+def valid_id(cid: str):
+    if not re.fullmatch(r"[a-f0-9]{8}", cid):
+        raise HTTPException(400, "ID de clip inválido")
+
+
+# ---------- API ----------
+class LoadReq(BaseModel):
+    url: str
+
+
+class ClipReq(BaseModel):
+    back: float = 30        # segundos hacia atrás
+    end_offset: float = 0   # cuántos segundos detrás del vivo termina el clip
+
+
+class Crop(BaseModel):
+    x: float = 0.5   # 0..1 posición horizontal del recorte
+    y: float = 0.5   # 0..1 posición vertical
+    z: float = 1.0   # zoom 1..4
+
+
+class TextOv(BaseModel):
+    text: str
+    x: float = 0.5   # centro, 0..1 del ancho
+    y: float = 0.8   # centro, 0..1 del alto
+    size: int = 64   # px sobre un lienzo de 1080 de ancho
+    t0: float = 0    # segundos dentro del clip
+    t1: float = 9999
+
+
+class ImgOv(BaseModel):
+    asset: str
+    x: float = 0.5   # centro, 0..1
+    y: float = 0.4
+    w: float = 0.3   # ancho como fracción del ancho total
+    t0: float = 0
+    t1: float = 9999
+
+
+class VidOv(BaseModel):
+    asset: str
+    x: float = 0.72   # centro, 0..1
+    y: float = 0.22
+    w: float = 0.45   # ancho como fracción del ancho total
+    t0: float = 0     # segundo del clip en que aparece
+    t1: float = 9999  # segundo del clip en que desaparece
+    offset: float = 0 # desde qué segundo del video subido empieza
+    vol: float = 1.0
+
+
+class AudioItem(BaseModel):
+    asset: str
+    at: float = 0       # sonidos: segundo del clip en que suena
+    offset: float = 0   # música: segundo del archivo desde el que empieza
+    vol: float = 1.0
+
+
+class ExportReq(BaseModel):
+    clip_id: str
+    start: float = 0
+    end: Optional[float] = None
+    layout: str = "A"       # A = 16:9 con bordes difuminados, B = doble recorte, C = 9:16 recortado
+    crop_x: float = 0.5     # diseño C
+    ratio: float = 0.5      # diseño B: alto del recuadro de arriba (0.35..0.65)
+    top: Crop = Crop(x=0.3)
+    bottom: Crop = Crop(x=0.7)
+    texts: list[TextOv] = []
+    videos: list[VidOv] = []
+    images: list[ImgOv] = []
+    music: Optional[AudioItem] = None
+    sounds: list[AudioItem] = []
+    orig_vol: float = 1.0
+
+
+@app.post("/api/load")
+def load(req: LoadReq):
+    global proc
+    sources = resolve_source(req.url.strip())
+    with lock:
+        stop_buffer()
+        for f in BUF.glob("*"):
+            f.unlink()
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-re"]
+        for s in sources:
+            cmd += ["-i", s]
+        if len(sources) == 2:
+            cmd += ["-map", "0:v:0", "-map", "1:a:0"]
+        cmd += ["-c", "copy", "-f", "hls", "-hls_time", str(SEG_SECONDS),
+                "-hls_list_size", str(BUFFER_SECONDS // SEG_SECONDS),
+                "-hls_flags", "delete_segments",
+                "-hls_segment_filename", str(BUF / "seg_%06d.ts"), str(BUF / "index.m3u8")]
+        proc = subprocess.Popen(cmd, stderr=open(DATA / "ffmpeg.log", "wb"))
+    return {"ok": True}
+
+
+@app.get("/api/status")
+def status():
+    segs = read_segments()
+    running = proc is not None and proc.poll() is None
+    return {"running": running, "ready": len(segs) >= 2,
+            "buffered": round(sum(d for _, d in segs), 1),
+            "ended": proc is not None and not running}
+
+
+@app.post("/api/clip")
+def make_clip(r: ClipReq):
+    segs = read_segments()
+    if not segs:
+        raise HTTPException(400, "Todavía no hay buffer. Carga un link primero.")
+    end, acc = len(segs), 0.0
+    while end > 1 and acc + segs[end - 1][1] <= r.end_offset:
+        acc += segs[end - 1][1]
+        end -= 1
+    start, acc = end, 0.0
+    while start > 0 and acc < r.back:
+        start -= 1
+        acc += segs[start][1]
+    chosen = segs[start:end]
+    cid = uuid.uuid4().hex[:8]
+    lst = CLIPS / f"{cid}.txt"
+    lst.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p, _ in chosen))
+    out = CLIPS / f"clip_{cid}.mp4"
+    res = run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
+               "-i", str(lst), "-c", "copy", str(out)])
+    lst.unlink(missing_ok=True)
+    if res.returncode:
+        raise HTTPException(500, "No se pudo crear el clip: " + res.stderr[-200:])
+    return {"id": cid, "url": f"/files/{out.name}", "duration": probe_duration(out)}
+
+
+@app.get("/api/clips")
+def list_clips():
+    files = sorted(CLIPS.glob("clip_*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return [{"id": f.stem[5:], "url": f"/files/{f.name}", "duration": probe_duration(f)} for f in files]
+
+
+@app.delete("/api/clips/{cid}")
+def delete_clip(cid: str):
+    valid_id(cid)
+    for f in CLIPS.glob(f"*{cid}*"):
+        f.unlink()
+    return {"ok": True}
+
+
+FONTS = ["C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/arial.ttf",
+         "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+         "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"]
+
+
+def find_font():
+    for f in FONTS:
+        if Path(f).exists():
+            return f
+    raise HTTPException(500, "No encontré una fuente del sistema para el texto.")
+
+
+def ffp(p):  # ruta escapada para filtros de ffmpeg
+    return str(p).replace("\\", "/").replace(":", "\\:")
+
+
+def clamp(v, a, b):
+    return min(max(v, a), b)
+
+
+def panel(c: Crop, w: int, h: int):
+    asp, z = w / h, clamp(c.z, 1, 4)
+    cx, cy = clamp(c.x, 0, 1), clamp(c.y, 0, 1)
+    return (f"crop=w='min(iw,ih*{asp:.5f})/{z}':h='min(iw,ih*{asp:.5f})/{asp:.5f}/{z}':"
+            f"x='(iw-ow)*{cx}':y='(ih-oh)*{cy}',scale={w}:{h}")
+
+
+IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+AUD_EXT = {".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac"}
+VID_EXT = {".mp4", ".mov", ".webm", ".mkv"}
+
+
+def asset_info(p: Path):
+    ext = p.suffix.lower()
+    kind = "image" if ext in IMG_EXT else "video" if ext in VID_EXT else "audio"
+    return {"id": p.name[:8], "name": p.name[9:], "kind": kind, "url": f"/assets/{p.name}"}
+
+
+def find_asset(aid: str) -> Path:
+    if not re.fullmatch(r"[a-f0-9]{8}", aid or ""):
+        raise HTTPException(400, "Archivo inválido")
+    m = list(ASSETS.glob(f"{aid}_*"))
+    if not m:
+        raise HTTPException(404, "No encontré un archivo subido. Vuelve a subirlo.")
+    return m[0]
+
+
+def has_audio(p: Path) -> bool:
+    r = run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+             "-of", "csv=p=0", str(p)])
+    return bool(r.stdout.strip())
+
+
+@app.post("/api/assets")
+async def upload_asset(request: Request, name: str):
+    ext = Path(name).suffix.lower()
+    if ext not in IMG_EXT | AUD_EXT | VID_EXT:
+        raise HTTPException(400, "Formato no soportado. Imágenes: png, jpg, webp, gif. Video: mp4, mov, webm. Audio: mp3, wav, m4a, ogg, aac.")
+    limit = 200 * 1024 * 1024
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", Path(name).stem)[:40] + ext
+    aid = uuid.uuid4().hex[:8]
+    p = ASSETS / f"{aid}_{safe}"
+    staging = DATA / "uploads"
+    staging.mkdir(exist_ok=True)
+    temp = staging / f"{aid}{ext}"
+    size = 0
+    try:
+        with temp.open("xb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > limit:
+                    raise HTTPException(413, "Archivo mayor de 200 MB")
+                f.write(chunk)
+        if not size:
+            raise HTTPException(400, "Archivo vacío")
+        from starlette.concurrency import run_in_threadpool
+        await run_in_threadpool(validate_media, temp, ext)
+        temp.replace(p)
+    finally:
+        temp.unlink(missing_ok=True)
+    return asset_info(p)
+
+
+def validate_media(path: Path, ext: str):
+    import json
+    formats = {
+        ".png": {"png_pipe"}, ".jpg": {"jpeg_pipe"}, ".jpeg": {"jpeg_pipe"},
+        ".webp": {"webp_pipe"}, ".gif": {"gif"},
+        ".mp3": {"mp3"}, ".wav": {"wav"}, ".m4a": {"mov"},
+        ".ogg": {"ogg"}, ".aac": {"aac"}, ".flac": {"flac"},
+        ".mp4": {"mov"}, ".mov": {"mov"}, ".webm": {"matroska", "webm"}, ".mkv": {"matroska", "webm"},
+    }
+    try:
+        result = run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-show_format", "-show_streams", "-of", "json",
+                      str(path)], timeout=20)
+        if result.returncode:
+            raise ValueError()
+        info = json.loads(result.stdout)
+        kinds = set(info["format"]["format_name"].split(","))
+        streams = info["streams"]
+        expected = "audio" if ext in AUD_EXT else "video"
+        if not kinds.intersection(formats[ext]) or not any(
+            stream.get("codec_type") == expected and not stream.get("disposition", {}).get("attached_pic")
+            for stream in streams
+        ):
+            raise ValueError()
+        # Verify that at least the opening media can actually be decoded.
+        decoded = run(["ffmpeg", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-i", str(path),
+                       "-map", "0:a:0" if expected == "audio" else "0:v:0",
+                       "-t", "1", "-f", "null", "-"], timeout=25)
+        if decoded.returncode:
+            raise ValueError()
+    except (ValueError, KeyError, subprocess.TimeoutExpired):
+        raise HTTPException(400, "El contenido no coincide con el formato o está dañado")
+
+
+@app.get("/api/assets")
+def list_assets():
+    return [asset_info(p) for p in sorted(ASSETS.glob("*_*"), key=lambda p: p.stat().st_mtime, reverse=True)]
+
+
+@app.delete("/api/assets/{aid}")
+def delete_asset(aid: str):
+    find_asset(aid).unlink()
+    return {"ok": True}
+
+
+@app.post("/api/export")
+def export(r: ExportReq):
+    valid_id(r.clip_id)
+    src = CLIPS / f"clip_{r.clip_id}.mp4"
+    if not src.exists():
+        raise HTTPException(404, "Clip no encontrado")
+    clip_dur = probe_duration(src)
+    start = clamp(r.start, 0, clip_dur)
+    end = min(r.end, clip_dur) if r.end else clip_dur
+    dur = end - start
+    if dur < 0.2:
+        raise HTTPException(400, "El fin debe ser mayor que el inicio.")
+    # --- video base ---
+    if r.layout == "C":
+        base = ("[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+                f"crop=1080:1920:x='(iw-ow)*{clamp(r.crop_x, 0, 1)}':y=0[vb]")
+    elif r.layout == "B":
+        h1 = round(1920 * clamp(r.ratio, 0.35, 0.65) / 2) * 2
+        base = (f"[0:v]split=2[a][b];[a]{panel(r.top, 1080, h1)}[ta];"
+                f"[b]{panel(r.bottom, 1080, 1920 - h1)}[tb];[ta][tb]vstack=inputs=2[vb]")
+    else:
+        base = ("[0:v]split=2[bg][fg];"
+                "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:6[b];"
+                "[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2[vb]")
+    # --- imágenes encima ---
+    extra, n, cur, vaud = [], 1, "vb", []
+    for i, vo in enumerate(r.videos):
+        a, b = max(vo.t0 - start, 0), min(vo.t1, end) - start
+        if b - a < 0.1:
+            continue
+        p = find_asset(vo.asset)
+        d = b - a
+        off = max(vo.offset, 0) + max(start - vo.t0, 0)
+        wpx = max(16, int(1080 * clamp(vo.w, 0.05, 1))) // 2 * 2
+        x, y = clamp(vo.x, 0, 1), clamp(vo.y, 0, 1)
+        extra += ["-i", str(p.resolve())]
+        base += (f";[{n}:v]trim=start={off:.2f}:duration={d:.2f},setpts=PTS-STARTPTS+{a:.2f}/TB,scale={wpx}:-2[vo{i}];"
+                 f"[{cur}][vo{i}]overlay=x='max(0,min(main_w-overlay_w,main_w*{x}-overlay_w/2))':"
+                 f"y='max(0,min(main_h-overlay_h,main_h*{y}-overlay_h/2))':eof_action=pass:"
+                 f"enable='between(t,{a:.2f},{b:.2f})'[ov{i}]")
+        if has_audio(p) and vo.vol > 0:
+            vaud.append((n, off, a, d, clamp(vo.vol, 0, 2)))
+        cur, n = f"ov{i}", n + 1
+    for i, im in enumerate(r.images):
+        a, b = max(im.t0 - start, 0), im.t1 - start
+        if b <= 0:
+            continue
+        p = find_asset(im.asset)
+        wpx = max(16, int(1080 * clamp(im.w, 0.05, 1))) // 2 * 2
+        x, y = clamp(im.x, 0, 1), clamp(im.y, 0, 1)
+        extra += ["-loop", "1", "-i", str(p.resolve())]
+        base += (f";[{n}:v]format=rgba,scale={wpx}:-2[im{i}];[{cur}][im{i}]overlay="
+                 f"x='max(0,min(main_w-overlay_w,main_w*{x}-overlay_w/2))':"
+                 f"y='max(0,min(main_h-overlay_h,main_h*{y}-overlay_h/2))':"
+                 f"enable='between(t,{a:.2f},{b:.2f})'[o{i}]")
+        cur, n = f"o{i}", n + 1
+    # --- audio: original + música + sonidos ---
+    af = [f"[0:a]volume={clamp(r.orig_vol, 0, 2)}[a0]" if has_audio(src)
+          else "anullsrc=channel_layout=stereo:sample_rate=44100[a0]"]
+    labels = ["[a0]"]
+    if r.music:
+        extra += ["-i", str(find_asset(r.music.asset).resolve())]
+        af.append(f"[{n}:a]atrim=start={max(r.music.offset, 0)},asetpts=PTS-STARTPTS,"
+                  f"volume={clamp(r.music.vol, 0, 2)}[am]")
+        labels.append("[am]")
+        n += 1
+    for j, sf in enumerate(r.sounds):
+        if sf.at < start - 0.05 or sf.at >= end:
+            continue
+        extra += ["-i", str(find_asset(sf.asset).resolve())]
+        af.append(f"[{n}:a]volume={clamp(sf.vol, 0, 2)},adelay={int(max(sf.at - start, 0) * 1000)}:all=1[as{j}]")
+        labels.append(f"[as{j}]")
+        n += 1
+    for j, (idx, off, a, d, vol) in enumerate(vaud):
+        af.append(f"[{idx}:a]atrim=start={off:.2f}:duration={d:.2f},asetpts=PTS-STARTPTS,"
+                  f"volume={vol},adelay={int(a * 1000)}:all=1[va{j}]")
+        labels.append(f"[va{j}]")
+    if len(labels) == 1:
+        af.append("[a0]anull[a]")
+    else:
+        af.append("".join(labels) + f"amix=inputs={len(labels)}:duration=first:dropout_transition=0,"
+                  f"volume={len(labels)},alimiter=limit=0.95[a]")
+    # --- textos (ffmpeg corre dentro de data/tmp con nombres relativos) ---
+    work = DATA / "tmp"
+    work.mkdir(exist_ok=True)
+    tmp, dts, uid = [], [], uuid.uuid4().hex[:8]
+    try:
+        for i, t in enumerate(r.texts):
+            a, b = max(t.t0 - start, 0), t.t1 - start
+            if not t.text.strip() or b <= 0:
+                continue
+            if not (work / "font.ttf").exists():
+                shutil.copyfile(find_font(), work / "font.ttf")
+            name = f"{uid}_{i}.txt"
+            (work / name).write_text(t.text, encoding="utf-8")
+            tmp.append(work / name)
+            s, x, y = clamp(t.size, 10, 300), clamp(t.x, 0, 1), clamp(t.y, 0, 1)
+            dts.append(f"drawtext=fontfile=font.ttf:textfile={name}:expansion=none:"
+                       f"fontsize={s}:fontcolor=white:box=1:boxcolor=black:boxborderw={int(s * 0.25)}:"
+                       f"x='max(0,min(W-text_w,W*{x}-text_w/2))':y='max(0,min(H-text_h,H*{y}-text_h/2))':"
+                       f"enable='between(t,{a:.2f},{b:.2f})'")
+        fc = (base + f";[{cur}]" + (",".join(dts) if dts else "null") + ",format=yuv420p[v];" + ";".join(af))
+        out = CLIPS / f"export_{r.clip_id}_{int(time.time())}.mp4"
+        cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", str(start), "-to", str(end),
+               "-i", str(src.resolve())] + extra + [
+               "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.2f}",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
+               "-movflags", "+faststart", str(out.resolve())]
+        res = run(cmd, cwd=str(work))
+    finally:
+        for f in tmp:
+            f.unlink(missing_ok=True)
+    if res.returncode:
+        (DATA / "export_error.log").write_text(res.stderr, encoding="utf-8")
+        raise HTTPException(500, "Error al exportar: " + res.stderr[-300:])
+    return {"url": f"/files/{out.name}", "duration": probe_duration(out)}
+
+
+@app.on_event("shutdown")
+def _shutdown():
+    stop_buffer()
+
+
+@app.get("/")
+def index():
+    return FileResponse(BASE / "static" / "index.html")
+
+
+app.mount("/buffer", StaticFiles(directory=BUF))
+app.mount("/files", StaticFiles(directory=CLIPS))
+app.mount("/assets", StaticFiles(directory=ASSETS))

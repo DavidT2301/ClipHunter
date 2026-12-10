@@ -76,11 +76,13 @@ button,input,select,textarea{color:var(--text);background:#fff;border:1px solid 
 body,.topbar,.statusbar,section,.source-input input,button,input,select,textarea,nav,.nav-btn.active,.clip,.empty-library,.editor-empty,.vertical-preview,.source-preview,.tool-group,.txi,#tour,.tl-lane,#state,kbd{background:var(--panel);color:var(--text);border-color:var(--line);box-shadow:none}
 body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview,.source-preview,.tl-lane,#state,kbd{background:var(--soft)}
 .topbar{padding:10px 22px}.brandmark{background:var(--accent);color:var(--bg);box-shadow:none;border-radius:7px}.brand small{letter-spacing:.4px;font-size:11px}.nav-btn.active{color:var(--accent);border:1px solid var(--line)}button:hover{background:var(--soft);border-color:var(--accent)}button.primary,.clip .ed{background:var(--accent);color:var(--bg);border-color:var(--accent);box-shadow:none}button.primary:hover{filter:brightness(.93);background:var(--accent)}.step-number,.pill,.tour-tip{background:var(--soft);color:var(--accent)}.eyebrow{display:none}.pagehead h1{font-size:27px;letter-spacing:-.6px}.pagehead{margin-bottom:16px}section{border-radius:9px}.media-empty{background:#39342f}.play-icon{background:#ffffff16;border-color:#ffffff30}.tour-visual{background:#634b3e}.art-screen{background:#986a51}.tour-dots span.active,.status-dot{background:var(--accent)}.clip.sel{border-color:var(--accent);box-shadow:none}.clip .del{color:var(--rec)}.empty-library>span{color:var(--accent)}.header-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.folder-strip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.folder-strip button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft)}.clip select{width:100%;font-size:12px;margin-top:6px;padding:5px}.folder-form{display:flex;gap:6px;margin-bottom:10px}.folder-form input{width:100%;min-width:0}.clip .row{gap:4px}.clip .row button{padding:4px 6px}.clip video{background:#292521}.account-dialog{width:420px;max-width:94vw;padding:26px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)}.account-dialog::backdrop{background:#201b18dc}.account-dialog input{width:100%}.account-dialog form{display:grid;gap:14px}.account-dialog h2{font-size:24px}.account-dialog p{color:var(--mute)}.account-dialog .err{min-height:20px}.tour-copy p,.section-heading p{color:var(--mute)}.tl-bar{color:white}input[type=range]{accent-color:var(--accent)}
+
+#smart-upload{box-sizing:border-box;width:min(360px,100%);min-width:0;max-width:100%;font-size:inherit;padding:7px 10px}#smart-upload::file-selector-button{font:inherit;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-right:8px;cursor:pointer}.smart-upload-label{min-width:0;max-width:100%;flex:1 1 260px}
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brandmark">CH</span><div><b>ClipsHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.7.1</span></small></div></div>
+  <div class="brand"><span class="brandmark">CH</span><div><b>ClipsHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.7.3</span></small></div></div>
   <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-smart" class="nav-btn" aria-pressed="false">Smart Clips</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
   <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><button id="legal-open">Licencias</button><button id="release-notes">Novedades</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
@@ -105,7 +107,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
   <div id="smart-page" class="workspace" hidden>
     <div class="pagehead"><div><h1>Smart Clips</h1><p>Encuentra posibles momentos destacados con análisis local de audio e imagen.</p></div><span class="pill">Beta · Sin conexión a IA</span></div>
     <div class="capture-grid"><section><div class="section-heading"><span class="step-number">1</span><div><h2>Selecciona el vídeo</h2><p>Hasta 30 minutos y 200 MB por archivo subido. También puedes analizar clips del directo ya capturados.</p></div></div>
-    <div class="row"><label>Clip de biblioteca <select id="smart-source"><option value="">Selecciona un vídeo</option></select></label><label>Subir vídeo <input id="smart-upload" type="file" accept="video/*,.mkv"></label></div>
+    <div class="row"><label>Clip de biblioteca <select id="smart-source"><option value="">Selecciona un vídeo</option></select></label><label class="smart-upload-label">Subir vídeo <input id="smart-upload" type="file" accept="video/*,.mkv"></label></div>
     <p id="smart-name" class="mute">Sin vídeo seleccionado</p><video id="smart-preview" controls preload="metadata" style="width:100%;max-height:400px;background:#111;border-radius:10px"></video>
     <div class="row" style="margin-top:12px"><label>Duración deseada (s) <input id="smart-length" type="number" min="5" max="60" value="30"></label><button id="smart-analyze" class="primary">Analizar vídeo</button></div>
     <p id="smart-status" role="status" class="mute">El análisis no modifica el vídeo original.</p></section>
@@ -193,7 +195,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
 </main>
 <dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
 <dialog id="legal-dialog" class="account-dialog" aria-labelledby="legal-title" style="width:760px;max-width:94vw"><h2 id="legal-title">Licencias de terceros</h2><p>ClipsHunter integra componentes de terceros sujetos a sus propias licencias: FFmpeg y FFprobe, yt-dlp, Python, FastAPI, pywebview, hls.js y otras dependencias.</p><pre id="legal-notices" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto"></pre><button id="legal-close">Cerrar</button></dialog>
-<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipsHunter</h2><p><b>0.7.1</b> · Avisos de terceros y trazabilidad de dependencias.</p><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
+<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipsHunter</h2><p><b>0.7.3</b> · Licencias en la aplicación, selector de archivos ampliado y acceso a actualizaciones de Microsoft Store.</p><p><b>0.7.1</b> · Avisos de terceros y trazabilidad de dependencias.</p><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
 <dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipsHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -820,7 +822,9 @@ $('legal-open').onclick=async()=>{
   }catch(e){notices.textContent='No se pudieron cargar los avisos de esta compilación. Cierra y vuelve a abrir Licencias para reintentar.'}
 };
 $('legal-close').onclick=()=>$('legal-dialog').close();
+let storeEdition=false;
 $('update-check').onclick=async()=>{
+  if(storeEdition){try{await api('/api/store/updates',{});say('Microsoft Store: busca actualizaciones en Descargas.');}catch(e){say(e.message,1)}return;}
   const b=$('update-check');b.disabled=true;say('Buscando actualizaciones…');
   try{
     const x=await api('/api/updates');
@@ -850,7 +854,7 @@ $('update-check').onclick=async()=>{
 };
 async function startWorkspace(){
   accountReady=true;
-  if(!$('update-check').hidden)api('/api/updates').then(x=>{$('app-version').textContent='· v'+x.current;if(x.available){$('update-check').textContent='Actualizar a '+x.available;say('Nueva versión disponible: '+x.available)}}).catch(()=>{});
+  if(!storeEdition&&!$('update-check').hidden)api('/api/updates').then(x=>{$('app-version').textContent='· v'+x.current;if(x.available){$('update-check').textContent='Actualizar a '+x.available;say('Nueva versión disponible: '+x.available)}}).catch(()=>{});
   const pref=await api('/api/preferences/theme');applyTheme(pref.theme);
   await Promise.all([refresh(),loadAssets()]);
   const p=await api('/api/preferences/onboarding');if(!p.completed)openTour();
@@ -869,7 +873,7 @@ $('account-form').onsubmit=async e=>{
   finally{$('account-submit').disabled=false}
 };
 $('account-out').onclick=async()=>{try{saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}await api('/api/account/logout',{});location.reload()}catch(e){say(e.message,1)}};
-(async()=>{const a=await api('/api/account/status');registered=a.registered;if(a.required&&!a.store)$('update-check').hidden=false;if(a.store)$('app-version').textContent='· v0.7.1 · Store';if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
+(async()=>{const a=await api('/api/account/status');registered=a.registered;storeEdition=!!a.store;if(a.required)$('update-check').hidden=false;if(a.store){$('app-version').textContent='· v'+(a.version||'0.7.3')+' · Store';$('update-check').title='Buscar actualizaciones en Microsoft Store';}if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
 </script>
 </body>
 </html>

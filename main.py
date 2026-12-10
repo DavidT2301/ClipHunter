@@ -119,7 +119,7 @@ def account_status():
         return {"required": False, "active": True}
     with db() as conn:
         row = conn.execute("SELECT email FROM account WHERE id=1").fetchone()
-    return {"required": True, "registered": bool(row), "active": ACCOUNT_ACTIVE, "store": STORE_EDITION, "email": row[0] if row and ACCOUNT_ACTIVE else None}
+    return {"required": True, "registered": bool(row), "active": ACCOUNT_ACTIVE, "store": STORE_EDITION, "version": updater.VERSION, "email": row[0] if row and ACCOUNT_ACTIVE else None}
 
 @app.post("/api/account/register")
 def register(r: Credentials):
@@ -244,6 +244,17 @@ def set_theme(r: Theme):
 import updater
 UPDATE_PENDING = None
 UPDATE_LOCK = threading.Lock()
+
+@app.post("/api/store/updates")
+def open_store_updates():
+    if not STORE_EDITION or os.name != "nt":
+        raise HTTPException(404)
+    try:
+        os.startfile("ms-windows-store://downloadsandupdates")
+    except OSError:
+        raise HTTPException(503, "No se pudo abrir Microsoft Store. Abre la tienda y busca actualizaciones en Descargas.")
+    return {"opened": True}
+
 
 @app.get("/api/updates")
 def check_update():

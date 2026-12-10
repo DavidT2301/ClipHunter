@@ -145,6 +145,14 @@ label input{width:96px}
       <div class="row" style="justify-content:center"><button id="export" class="primary">Exportar vertical</button></div>
       <div id="export-progress" hidden><progress id="export-meter" max="100" value="0" style="width:100%"></progress><span id="export-status" role="status" class="mute"></span></div>
       <div id="out"></div>
+      <div id="publish-panel" hidden>
+        <h2>Subir a YouTube (privado)</h2>
+        <label>Título<input id="publish-title" maxlength="100" style="width:100%"></label>
+        <label>Descripción<textarea id="publish-description" maxlength="5000" rows="3"></textarea></label>
+        <label><span><input id="publish-confirm" type="checkbox" style="width:auto"> Confirmo enviar este vídeo a mi canal como privado.</span></label>
+        <button id="publish-button">Subir vídeo privado</button>
+        <span id="publish-status" role="status" class="mute"></span>
+      </div>
     </section>
   </div>
 </main>
@@ -284,7 +292,7 @@ function select(id,list){
   }catch(e){say('No se pudo recuperar el proyecto: '+e.message,1)}
   renderTexts();renderImgs();renderAudio();renderVids();applyLayout();
   src.volume=Math.min(1,+$('ov').value/100);
-  $('out').innerHTML='';
+  $('out').innerHTML='';$('publish-panel').hidden=true;publishFile=null;
   document.querySelectorAll('.clip').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));
   saveProject();renderTimeline();historyButtons();
 }
@@ -517,8 +525,21 @@ $('export').onclick=async()=>{
     if(current?.id!==exportingId){say('Exportación completada: '+r.url);return}
     $('out').innerHTML=`<video src="${r.url}" controls></video><div class="row" style="justify-content:center"><a href="${r.url}" download><button class="primary">Descargar (${fmt(r.duration)})</button></a></div>`;
     say('Exportado en 1080×1920 · codificador: '+(r.encoder||'cpu'));
+    publishFile=r.url.split('/').pop();$('publish-confirm').checked=false;$('publish-status').textContent='';
+    const file=publishFile;
+    api('/api/publish/status').then(s=>{if(publishFile===file)$('publish-panel').hidden=!s.youtube}).catch(()=>{});
   }catch(e){say(e.message,1);$('export-status').textContent='Error al exportar'}
   finally{polling=false;$('export').disabled=false;}
+};
+let publishFile=null;
+$('publish-button').onclick=async()=>{
+  if(!publishFile||!$('publish-confirm').checked||!$('publish-title').value.trim()){say('Completa el título y confirma la subida privada.',1);return}
+  $('publish-button').disabled=true;
+  const file=publishFile;$('publish-status').textContent='Subiendo…';
+  try{const r=await api('/api/publish/youtube',{filename:file,title:$('publish-title').value.trim(),description:$('publish-description').value,confirmed:true});
+    if(publishFile===file){$('publish-status').textContent='Subido como privado. ID: '+r.id;$('publish-confirm').checked=false}
+  }catch(e){if(publishFile===file)$('publish-status').textContent=e.message}
+  finally{$('publish-button').disabled=false}
 };
 // Timeline shares the editor model; no separate render/export state.
 let timelineSelection=null, timelineDragging=false;

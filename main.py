@@ -1,16 +1,24 @@
 """ClipHunter - Fase 1: buffer en vivo, clips al instante, recorte y exportación vertical."""
 import re, shutil, subprocess, sys, threading, time, uuid, os, secrets, base64, binascii
+import hashlib, json, sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from social import upload_youtube
 
 BASE = Path(__file__).parent
-DATA = BASE / "data"
+DATA = Path(os.environ.get("CLIPHUNTER_DATA", str(BASE / "data")))
+DESKTOP = os.environ.get("CLIPHUNTER_DESKTOP") == "1"
+DESKTOP_BOOTSTRAP = os.environ.get("CLIPHUNTER_BOOTSTRAP", "")
+DESKTOP_COOKIE = secrets.token_urlsafe(32) if DESKTOP else ""
+DESKTOP_LOCK = threading.Lock()
+ACCOUNT_ACTIVE = False
+LOGIN_NEXT = 0.0
 BUF, CLIPS, ASSETS = DATA / "buffer", DATA / "clips", DATA / "assets"
 SEG_SECONDS = 2
 BUFFER_SECONDS = 600  # cuánto se guarda hacia atrás (10 min)
@@ -20,23 +28,41 @@ for d in (BUF, CLIPS, ASSETS):
 app = FastAPI(title="ClipHunter")
 AUTH_USER = os.environ.get("CLIPHUNTER_USER", "admin")
 AUTH_PASSWORD = os.environ.get("CLIPHUNTER_PASSWORD") or secrets.token_urlsafe(24)
-if not os.environ.get("CLIPHUNTER_PASSWORD"):
+if not DESKTOP and not os.environ.get("CLIPHUNTER_PASSWORD"):
     print(f"ClipHunter login: {AUTH_USER} / {AUTH_PASSWORD}", flush=True)
 
 
 @app.middleware("http")
 async def authenticate(request, call_next):
+    # Desktop uses a one-time bootstrap and a session cookie; normal web mode stays unchanged.
+    if DESKTOP:
+        if request.headers.get("host") != os.environ.get("CLIPHUNTER_HOST"):
+            return JSONResponse({"detail": "Host no permitido"}, status_code=403)
+        if request.url.path == "/desktop-login":
+            global DESKTOP_BOOTSTRAP
+            with DESKTOP_LOCK:
+                token = request.query_params.get("token", "")
+                if not DESKTOP_BOOTSTRAP or not secrets.compare_digest(token.encode(), DESKTOP_BOOTSTRAP.encode()):
+                    return JSONResponse({"detail": "Acceso no permitido"}, status_code=403)
+                DESKTOP_BOOTSTRAP = ""
+            response = RedirectResponse("/", status_code=303)
+            response.set_cookie("cliphunter_session", DESKTOP_COOKIE, httponly=True, samesite="strict")
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Cache-Control"] = "no-store"
+            return response
     # Protect API, media, static content and documentation alike.
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
-    valid = False
-    if scheme.lower() == "basic":
+    valid = DESKTOP and secrets.compare_digest(request.cookies.get("cliphunter_session", "").encode(), DESKTOP_COOKIE.encode())
+    if not DESKTOP and scheme.lower() == "basic":
         try:
             raw = base64.b64decode(token, validate=True)
             user, sep, password = raw.partition(b":")
             valid = bool(sep) & secrets.compare_digest(user, AUTH_USER.encode()) & secrets.compare_digest(password, AUTH_PASSWORD.encode())
         except (ValueError, binascii.Error):
             pass
+    if DESKTOP and not valid:
+        return JSONResponse({"detail": "Acceso no permitido"}, status_code=403)
     if not valid:
         return JSONResponse({"detail": "Autenticación requerida"}, status_code=401,
                             headers={"WWW-Authenticate": 'Basic realm="ClipHunter", charset="UTF-8"', "Cache-Control": "no-store"})
@@ -46,6 +72,8 @@ async def authenticate(request, call_next):
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
         if request.headers.get("Sec-Fetch-Site") == "cross-site":
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+    if DESKTOP and not ACCOUNT_ACTIVE and request.url.path not in {"/", "/api/account/status", "/api/account/register", "/api/account/login", "/vendor/hls.min.js"}:
+        return JSONResponse({"detail": "Inicia sesión primero"}, status_code=401)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -62,8 +90,194 @@ async def no_cache_buffer(request, call_next):
     return resp
 
 
+# Local workspace catalog; no external account service or cloud storage.
+@contextmanager
+def db():
+    conn = sqlite3.connect(DATA / "workspace.sqlite3", timeout=10)
+    conn.execute("CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY CHECK(id=1), email TEXT, salt TEXT, digest TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS folders (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE)")
+    conn.execute("CREATE TABLE IF NOT EXISTS clip_folder (clip TEXT PRIMARY KEY, folder TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS edits (clip TEXT PRIMARY KEY, snapshot TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT)")
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+class Credentials(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=256)
+
+def password_digest(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 600_000).hex()
+
+@app.get("/api/account/status")
+def account_status():
+    if not DESKTOP:
+        return {"required": False, "active": True}
+    with db() as conn:
+        row = conn.execute("SELECT email FROM account WHERE id=1").fetchone()
+    return {"required": True, "registered": bool(row), "active": ACCOUNT_ACTIVE, "email": row[0] if row and ACCOUNT_ACTIVE else None}
+
+@app.post("/api/account/register")
+def register(r: Credentials):
+    global ACCOUNT_ACTIVE
+    if not DESKTOP:
+        raise HTTPException(404)
+    email = r.email.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(400, "Correo inválido")
+    with DESKTOP_LOCK, db() as conn:
+        if conn.execute("SELECT id FROM account").fetchone():
+            raise HTTPException(409, "Ya existe una cuenta local")
+        salt = secrets.token_hex(16)
+        conn.execute("INSERT INTO account VALUES (1,?,?,?)", (email, salt, password_digest(r.password, salt)))
+    ACCOUNT_ACTIVE = True
+    return {"email": email}
+
+@app.post("/api/account/login")
+def login(r: Credentials):
+    global ACCOUNT_ACTIVE, LOGIN_NEXT
+    if not DESKTOP:
+        raise HTTPException(404)
+    with DESKTOP_LOCK, db() as conn:
+        if time.monotonic() < LOGIN_NEXT:
+            raise HTTPException(429, "Espera unos segundos")
+        LOGIN_NEXT = time.monotonic() + 2
+        row = conn.execute("SELECT email,salt,digest FROM account WHERE id=1").fetchone()
+        if not row or not secrets.compare_digest(password_digest(r.password,row[1]),row[2]) or r.email.strip().lower() != row[0]:
+            raise HTTPException(401, "Correo o contraseña incorrectos")
+        ACCOUNT_ACTIVE = True
+    return {"email": row[0]}
+
+@app.post("/api/account/logout")
+def logout():
+    global ACCOUNT_ACTIVE
+    ACCOUNT_ACTIVE = False
+    stop_buffer()
+    return {"ok": True}
+
+class FolderName(BaseModel):
+    name: str = Field(min_length=1,max_length=80)
+
+class MoveClip(BaseModel):
+    folder: Optional[str] = None
+
+@app.get("/api/folders")
+def folders():
+    with db() as conn:
+        return [{"id": i,"name": n} for i,n in conn.execute("SELECT id,name FROM folders ORDER BY name")]
+
+@app.post("/api/folders")
+def create_folder(r: FolderName):
+    name = r.name.strip()
+    if not name:
+        raise HTTPException(400,"Escribe un nombre")
+    fid = uuid.uuid4().hex
+    try:
+        with db() as conn:
+            conn.execute("INSERT INTO folders VALUES (?,?)",(fid,name))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,"Ya existe esa carpeta")
+    return {"id":fid,"name":name}
+
+@app.put("/api/folders/{fid}")
+def rename_folder(fid: str,r: FolderName):
+    if not r.name.strip():
+        raise HTTPException(400,"Escribe un nombre")
+    try:
+        with db() as conn:
+            if not conn.execute("UPDATE folders SET name=? WHERE id=?",(r.name.strip(),fid)).rowcount:
+                raise HTTPException(404,"Carpeta no encontrada")
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,"Ya existe esa carpeta")
+    return {"ok":True}
+
+@app.put("/api/clips/{cid}/folder")
+def move_clip(cid: str,r: MoveClip):
+    valid_id(cid)
+    if not (CLIPS / f"clip_{cid}.mp4").is_file():
+        raise HTTPException(404,"Clip no encontrado")
+    with db() as conn:
+        if r.folder and not conn.execute("SELECT id FROM folders WHERE id=?",(r.folder,)).fetchone():
+            raise HTTPException(404,"Carpeta no encontrada")
+        conn.execute("INSERT OR REPLACE INTO clip_folder VALUES (?,?)",(cid,r.folder))
+    return {"ok":True}
+
+class Snapshot(BaseModel):
+    snapshot: str = Field(max_length=500_000)
+
+@app.put("/api/clips/{cid}/edit")
+def store_edit(cid: str,r: Snapshot):
+    valid_id(cid)
+    if not (CLIPS / f"clip_{cid}.mp4").is_file():
+        raise HTTPException(404,"Clip no encontrado")
+    try:
+        if not isinstance(json.loads(r.snapshot),dict):
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(400,"Proyecto inválido")
+    with db() as conn:
+        conn.execute("INSERT OR REPLACE INTO edits VALUES (?,?)",(cid,r.snapshot))
+    return {"ok":True}
+
+class Theme(BaseModel):
+    theme: str
+
+@app.get("/api/preferences/theme")
+def theme():
+    with db() as conn:
+        row=conn.execute("SELECT value FROM preferences WHERE key='theme'").fetchone()
+    return {"theme":row[0] if row else "light"}
+
+@app.put("/api/preferences/theme")
+def set_theme(r: Theme):
+    if r.theme not in {"light","dark"}:
+        raise HTTPException(400,"Tema inválido")
+    with db() as conn:
+        conn.execute("INSERT OR REPLACE INTO preferences VALUES ('theme',?)",(r.theme,))
+    return {"theme":r.theme}
+
+# Updates are opt-in and restricted to the desktop application.
+import updater
+UPDATE_PENDING = None
+UPDATE_LOCK = threading.Lock()
+
+@app.get("/api/updates")
+def check_update():
+    if not DESKTOP:
+        raise HTTPException(404)
+    try:
+        release = updater.release_info()
+        return {"current": updater.VERSION, "available": release["version"] if release else None,
+                "trusted": bool(updater.current_signer()), "release_url": updater.RELEASE_PAGE}
+    except Exception:
+        raise HTTPException(503, "No se pudo consultar las actualizaciones")
+
+@app.post("/api/updates/prepare")
+def prepare_update():
+    global UPDATE_PENDING
+    if not DESKTOP:
+        raise HTTPException(404)
+    with UPDATE_LOCK:
+        if UPDATE_PENDING:
+            return {"ready": True}
+        try:
+            release = updater.release_info()
+            if release is None:
+                raise ValueError("No hay actualizaciones")
+            UPDATE_PENDING = updater.download_verified(release, DATA / "updates")
+            return {"ready": True}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        except Exception:
+            raise HTTPException(503, "No se pudo verificar o descargar la actualización")
+
 # ---------- utilidades ----------
 def run(cmd, **kw):
+    if os.name == "nt" and DESKTOP:
+        kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
     return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
 
 
@@ -73,7 +287,7 @@ def resolve_source(url: str):
     if direct or Path(url).exists():
         return [url]
     try:
-        r = run([sys.executable, "-m", "yt_dlp", "-f", "best[height<=1080]/best", "-g", "--no-playlist", url], timeout=60)
+        r = run(([str(BASE / "tools" / "yt-dlp.exe")] if getattr(sys, "frozen", False) else [sys.executable, "-m", "yt_dlp"]) + ["-f", "best[height<=1080]/best", "-g", "--no-playlist", url], timeout=60)
     except FileNotFoundError:
         raise HTTPException(500, "Falta yt-dlp. Instálalo con: py -m pip install -U yt-dlp")
     except subprocess.TimeoutExpired:
@@ -102,7 +316,16 @@ def read_segments():
 
 
 def probe_duration(path: Path) -> float:
-    r = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)])
+    try:
+        stat = path.stat()
+        return _probe_cached(str(path), stat.st_size, stat.st_mtime_ns)
+    except (OSError, subprocess.TimeoutExpired):
+        return 0.0
+
+from functools import lru_cache
+@lru_cache(maxsize=512)
+def _probe_cached(path: str, size: int, mtime: int) -> float:
+    r = run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], timeout=15)
     try:
         return round(float(r.stdout.strip()), 2)
     except ValueError:
@@ -117,6 +340,7 @@ def stop_buffer():
             proc.wait(5)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait(5)
     proc = None
 
 
@@ -212,7 +436,8 @@ def load(req: LoadReq):
                 "-hls_list_size", str(BUFFER_SECONDS // SEG_SECONDS),
                 "-hls_flags", "delete_segments",
                 "-hls_segment_filename", str(BUF / "seg_%06d.ts"), str(BUF / "index.m3u8")]
-        proc = subprocess.Popen(cmd, stderr=open(DATA / "ffmpeg.log", "wb"))
+        with open(DATA / "ffmpeg.log", "wb") as log:
+            proc = subprocess.Popen(cmd, stderr=log, creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" and DESKTOP else 0)
     return {"ok": True}
 
 
@@ -249,6 +474,7 @@ def make_clip(r: ClipReq):
                "-i", str(lst), "-c", "copy", str(out)])
     lst.unlink(missing_ok=True)
     if res.returncode:
+        out.unlink(missing_ok=True)
         raise HTTPException(500, "No se pudo crear el clip: " + res.stderr[-200:])
     return {"id": cid, "url": f"/files/{out.name}", "duration": probe_duration(out)}
 
@@ -256,7 +482,10 @@ def make_clip(r: ClipReq):
 @app.get("/api/clips")
 def list_clips():
     files = sorted(CLIPS.glob("clip_*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-    return [{"id": f.stem[5:], "url": f"/files/{f.name}", "duration": probe_duration(f)} for f in files]
+    with db() as conn:
+        mapping = dict(conn.execute("SELECT clip,folder FROM clip_folder"))
+        edits = dict(conn.execute("SELECT clip,snapshot FROM edits"))
+    return [{"id": f.stem[5:], "url": f"/files/{f.name}", "duration": probe_duration(f), "folder":mapping.get(f.stem[5:]), "snapshot":edits.get(f.stem[5:])} for f in files]
 
 
 @app.delete("/api/clips/{cid}")
@@ -264,6 +493,9 @@ def delete_clip(cid: str):
     valid_id(cid)
     for f in CLIPS.glob(f"*{cid}*"):
         f.unlink()
+    with db() as conn:
+        conn.execute("DELETE FROM clip_folder WHERE clip=?",(cid,))
+        conn.execute("DELETE FROM edits WHERE clip=?",(cid,))
     return {"ok": True}
 
 
@@ -646,10 +878,28 @@ def _shutdown():
     stop_buffer()
 
 
+@app.get("/api/preferences/onboarding")
+def onboarding_preference():
+    return {"completed": (DATA / "onboarding-v1.done").is_file()}
+
+
+@app.post("/api/preferences/onboarding")
+def complete_onboarding():
+    # A fixed filename in the authenticated user's local data directory.
+    (DATA / "onboarding-v1.done").touch()
+    return {"completed": True}
+
+
 @app.get("/")
 def index():
+    if DESKTOP:
+        html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+        return HTMLResponse(html.replace("https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js", "/vendor/hls.min.js"))
     return FileResponse(BASE / "static" / "index.html")
 
+
+if (BASE / "static" / "hls.min.js").is_file():
+    app.mount("/vendor", StaticFiles(directory=BASE / "static"))
 
 app.mount("/buffer", StaticFiles(directory=BUF))
 app.mount("/files", StaticFiles(directory=CLIPS))

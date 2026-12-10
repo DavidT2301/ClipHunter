@@ -1,0 +1,96 @@
+name: ClipHunter Windows desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/windows-desktop.yml", "static/**", "desktop/**", "main.py", "desktop.py", "updater.py"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Publish existing 0.5 installer if absent
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v0.5.0 --repo "${{ github.repository }}"
+          if ($LASTEXITCODE -ne 0) {
+            gh run download 48477293442 --name ClipHunter-Desktop-Setup-x64 --dir legacy --repo "${{ github.repository }}"
+            if ($LASTEXITCODE -ne 0) { throw "Previous installer unavailable" }
+            gh release create v0.5.0 legacy/ClipHunter-Desktop-Setup-x64.exe --target 326417054e9ce92b0bd0d23476cc405997302c83 --title "ClipHunter 0.5.0" --notes "Beta sin firma digital; Windows puede bloquearla." --repo "${{ github.repository }}" --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "Previous release failed" }
+          }
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: |
+          python -m pip install -r requirements.txt pyinstaller pywebview
+          python -m pip check
+      - name: Obtain redistributable runtime and media tools
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path vendor, tools | Out-Null
+          $url = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
+          Invoke-WebRequest $url -OutFile vendor/ffmpeg.zip
+          $expected = ((Invoke-RestMethod "${url}.sha256") -split '\s+')[0]
+          if ((Get-FileHash vendor/ffmpeg.zip -Algorithm SHA256).Hash -ne $expected) { throw 'FFmpeg checksum mismatch' }
+          Expand-Archive vendor/ffmpeg.zip vendor/ffmpeg
+          $ff = Get-ChildItem vendor/ffmpeg -Directory | Select-Object -First 1
+          Copy-Item "$($ff.FullName)/bin/ffmpeg.exe","$($ff.FullName)/bin/ffprobe.exe" tools
+          Copy-Item "$($ff.FullName)/LICENSE" tools
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/?linkid=2124701' -OutFile vendor/WebView2.exe
+          $signature = Get-AuthenticodeSignature vendor/WebView2.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'WebView2 signature invalid' }
+          npm pack hls.js@1.5.17 --ignore-scripts
+          tar -xf hls.js-1.5.17.tgz
+          Copy-Item package/dist/hls.min.js static/
+          Copy-Item package/LICENSE static/hls-LICENSE.txt
+          & tools/ffmpeg.exe -version
+          & tools/ffprobe.exe -version
+      - name: Run tests
+        run: |
+          $env:PATH = "$(Get-Location)\tools;$env:PATH"
+          python -m pip install httpx
+          python -m unittest discover -s tests
+          node tests/test_history.js
+          node tests/test_timeline.js
+      - name: Bundle yt-dlp
+        run: |
+          python -m PyInstaller --noconfirm --onefile --console --name yt-dlp --collect-all yt_dlp desktop/yt_entry.py
+          Copy-Item dist/yt-dlp.exe tools/
+          & tools/yt-dlp.exe --version
+      - name: Bundle desktop app
+        run: |
+          python -m PyInstaller --noconfirm --onedir --windowed --name ClipHunter --add-data "static;static" --add-data "tools;tools" --collect-all webview --collect-submodules uvicorn desktop.py
+          if (!(Test-Path dist/ClipHunter/ClipHunter.exe)) { throw 'Missing app' }
+          if (!(Test-Path dist/ClipHunter/_internal/tools/ffmpeg.exe)) { throw 'Missing FFmpeg' }
+      - name: Build installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw 'Inno Setup is missing from runner' }
+          & $iscc desktop/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+          Get-FileHash release/ClipHunter-Desktop-Setup-x64.exe -Algorithm SHA256
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ClipHunter-Desktop-Setup-x64
+          path: release/ClipHunter-Desktop-Setup-x64.exe
+          if-no-files-found: error
+      - name: Publish Windows release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = python -c "import updater; print(updater.VERSION)"
+          $tag = "v$version"
+          $asset = "release/ClipHunter-Desktop-Setup-x64.exe"
+          gh release create $tag $asset --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Descarga manual; actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
+          if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

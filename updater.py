@@ -1,0 +1,96 @@
+"""Desktop update checks. Never execute unsigned or untrusted installers."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from urllib.request import Request, urlopen
+
+VERSION = "0.6.0"
+REPO = "DavidT2301/ClipHunter"
+RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
+RELEASE_PAGE = f"https://github.com/{REPO}/releases"
+ASSET = "ClipHunter-Desktop-Setup-x64.exe"
+MAX_BYTES = 800 * 1024 * 1024
+
+def version_tuple(value):
+    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", value)
+    if not match:
+        raise ValueError("Versión inválida")
+    return tuple(map(int, match.groups()))
+
+def release_info():
+    req = Request(RELEASE_API, headers={"User-Agent": "ClipHunter-Updater", "Accept": "application/vnd.github+json"})
+    from urllib.error import HTTPError
+    try:
+        with urlopen(req, timeout=15) as response:
+            release = json.loads(response.read(2_000_000))
+    except HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise
+    tag = release.get("tag_name", "")
+    if release.get("draft") or release.get("prerelease") or version_tuple(tag) <= version_tuple(VERSION):
+        return None
+    for asset in release.get("assets", []):
+        if asset.get("name") != ASSET:
+            continue
+        expected = f"https://github.com/{REPO}/releases/download/{tag}/{ASSET}"
+        digest = asset.get("digest", "")
+        size = asset.get("size", 0)
+        if asset.get("browser_download_url") != expected or not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest) or type(size) is not int or not 0 < size <= MAX_BYTES:
+            raise ValueError("Metadatos de actualización inválidos")
+        return {"version": tag.lstrip("v"), "url": expected, "sha256": digest[7:], "size": size}
+    return None
+
+def signer(path):
+    """Use Windows Authenticode trust validation, then pin the signer certificate."""
+    if os.name != "nt":
+        return None
+    ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    env = dict(os.environ, CLIPHUNTER_VERIFY_PATH=str(path))
+    script = ("$ErrorActionPreference='Stop'; "
+              "$s=Get-AuthenticodeSignature -LiteralPath $env:CLIPHUNTER_VERIFY_PATH; "
+              "if ($s.Status -ne 'Valid' -or !$s.SignerCertificate) {exit 1}; "
+              "$s.SignerCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256)")
+    # Windows PowerShell 5.1 may not expose GetCertHashString(SHA256); use SHA256 over DER.
+    script = script.replace("$s.SignerCertificate.GetCertHashString([System.Security.Cryptography.HashAlgorithmName]::SHA256)",
+                            "([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($s.SignerCertificate.RawData))).Replace('-','')")
+    result = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script],
+                            env=env, capture_output=True, text=True, timeout=30, creationflags=0x08000000)
+    value = result.stdout.strip().lower()
+    return value if result.returncode == 0 and re.fullmatch(r"[0-9a-f]{64}", value) else None
+
+def current_signer():
+    return signer(Path(sys.executable)) if getattr(sys, "frozen", False) else None
+
+def download_verified(release, directory):
+    trusted = current_signer()
+    if not trusted:
+        raise ValueError("La instalación actual no tiene una firma de confianza. Instala primero una versión firmada.")
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix="update-", suffix=".exe", dir=directory)
+    path = Path(name)
+    try:
+        digest = hashlib.sha256()
+        total = 0
+        req = Request(release["url"], headers={"User-Agent": "ClipHunter-Updater"})
+        with os.fdopen(fd, "wb") as output, urlopen(req, timeout=30) as source:
+            while chunk := source.read(1024*1024):
+                total += len(chunk)
+                if total > release["size"]:
+                    raise ValueError("Tamaño incorrecto")
+                output.write(chunk)
+                digest.update(chunk)
+        if total != release["size"] or digest.hexdigest() != release["sha256"]:
+            raise ValueError("La descarga no coincide con el SHA-256 publicado")
+        if signer(path) != trusted:
+            raise ValueError("Firma inválida o publicador distinto")
+        return path
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise

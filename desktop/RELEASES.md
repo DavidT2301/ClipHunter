@@ -1,0 +1,11 @@
+# ClipHunter desktop release and update process
+
+Version 0.6.0 adds an opt-in update check. The app queries the latest non-prerelease GitHub release, requires a strictly newer numeric version and the fixed installer asset name, bounds download size, checks GitHub's SHA-256 asset digest and Windows Authenticode validity, then pins the signer certificate to the certificate of the currently installed ClipHunter executable. No update runs from an unsigned bootstrap build. Certificate renewal changing the certificate fingerprint requires a new manually installed trusted bootstrap version.
+
+## Trusted signing (pending publisher identity validation)
+
+Obtain a publicly trusted code-signing certificate (a self-signed certificate is not sufficient). Keep the private key in the provider's approved hardware/cloud signing service, never in Git. On Windows, sign all unsigned shipped executable binaries and DLLs, the Inno Setup uninstaller and the final setup executable; timestamp signatures with the provider's RFC 3161 service. Ensure the installed ClipHunter.exe and setup executable use the same signing certificate. Verify signatures with SignTool /pa /all /v. Inno Setup must be configured with its SignTool and SignedUninstaller directives when the signing provider is set up. Unsigned beta releases may be listed for manual download with an explicit warning; the automatic installer must continue refusing them.
+
+## Release
+
+For a signed production release, after signing and verifying every executable, smoke-test on Windows with Smart App Control enabled. Create a non-draft, non-prerelease GitHub Release tagged vX.Y.Z; attach the signed installer as ClipHunter-Desktop-Setup-x64.exe. Use the same numeric version in updater.py and desktop/setup.iss before building. GitHub supplies the asset SHA-256 digest. Confirm the release is accessible without private credentials before testing. A private repository requires a separate authenticated distribution design; never embed a GitHub token. Check and install from a previous signed build, including rejection of wrong publisher/digest, and preservation of LOCALAPPDATA/ClipHunterDesktop/data.

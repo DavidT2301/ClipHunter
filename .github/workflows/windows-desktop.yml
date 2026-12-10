@@ -78,10 +78,30 @@ jobs:
           & $iscc desktop/setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
           Get-FileHash release/ClipHunter-Desktop-Setup-x64.exe -Algorithm SHA256
+      - name: Build incremental update
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python desktop/patch.py
+          if ($LASTEXITCODE -ne 0) { throw 'Manifest generation failed' }
+          $previous = gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName
+          if ($LASTEXITCODE -ne 0 -or $previous -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { exit 0 }
+          $base = $previous.Substring(1)
+          $version = python -c "import updater; print(updater.VERSION)"
+          if ($base -eq $version) { exit 0 }
+          gh release download $previous --pattern ClipHunter-files.json --dir vendor --repo "${{ github.repository }}"
+          if ($LASTEXITCODE -ne 0) { Write-Host 'No previous manifest; bootstrap only'; exit 0 }
+          python desktop/patch.py vendor/ClipHunter-files.json
+          if ($LASTEXITCODE -eq 2) { exit 0 }
+          if ($LASTEXITCODE -ne 0) { throw 'Patch generation failed' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DPatchBase=$base" desktop/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Patch compilation failed' }
       - uses: actions/upload-artifact@v5
         with:
           name: ClipHunter-Desktop-Setup-x64
-          path: release/ClipHunter-Desktop-Setup-x64.exe
+          path: release/*
           if-no-files-found: error
       - name: Publish Windows release
         if: github.ref == 'refs/heads/main'
@@ -91,6 +111,6 @@ jobs:
         run: |
           $version = python -c "import updater; print(updater.VERSION)"
           $tag = "v$version"
-          $asset = "release/ClipHunter-Desktop-Setup-x64.exe"
-          gh release create $tag $asset --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Descarga integrada disponible desde 0.6.2; actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
+          $assets = @(Get-ChildItem release -File | ForEach-Object { $_.FullName })
+          gh release create $tag @assets --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Descarga integrada disponible desde 0.6.2; actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

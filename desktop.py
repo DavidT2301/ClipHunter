@@ -8,6 +8,53 @@ import threading
 import time
 from pathlib import Path
 
+class CloseCoordinator:
+    """Never synchronously call the renderer from its native closing event."""
+    def __init__(self, window, snapshots):
+        self.window = window
+        self.snapshots = snapshots
+        self.allowed = False
+        self.busy = False
+        self.lock = threading.Lock()
+
+    def request(self, *args):
+        with self.lock:
+            if self.allowed:
+                return True
+            if not self.busy:
+                self.busy = True
+                threading.Thread(target=self._finish, daemon=True).start()
+        return False
+
+    def _finish(self):
+        # Let the native event return before requesting work on the UI thread.
+        time.sleep(.1)
+        done = threading.Event()
+        result = {}
+        def capture():
+            try:
+                value = self.window.evaluate_js(
+                    "window.collectPendingEdits ? window.collectPendingEdits() : ({})")
+                if isinstance(value, dict):
+                    result.update(value)
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Could not capture final edits")
+            finally:
+                done.set()
+        threading.Thread(target=capture, daemon=True).start()
+        if done.wait(4):
+            self.snapshots.update(result)
+        else:
+            # Periodic autosave has already persisted earlier edits; never wait forever
+            # for an unresponsive renderer on the Windows closing path.
+            import logging
+            logging.getLogger(__name__).warning("Final snapshot timed out on close")
+        with self.lock:
+            self.allowed = True
+        self.window.destroy()
+
+
 def main():
     # Windowed PyInstaller processes have no console streams.
     if sys.stdout is None:
@@ -24,7 +71,7 @@ def main():
     try:
         handler = RotatingFileHandler(data / "updates.log", maxBytes=256_000, backupCount=1, encoding="utf-8")
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-        for name in ("updater", "main"):
+        for name in ("updater", "main", "__main__"):
             logger = logging.getLogger(name)
             logger.addHandler(handler)
             logger.setLevel(logging.WARNING)
@@ -53,12 +100,8 @@ def main():
         window = webview.create_window("ClipHunter", f"http://127.0.0.1:{port}/desktop-login?token={token}",
                               width=1280, height=850, min_size=(850, 600))
         closing_edits = {}
-        def capture_edits():
-            try:
-                closing_edits.update(window.evaluate_js("window.collectPendingEdits ? window.collectPendingEdits() : ({})") or {})
-            except Exception:
-                pass
-        window.events.closing += capture_edits
+        closing = CloseCoordinator(window, closing_edits)
+        window.events.closing += closing.request
         webview.start(gui="edgechromium", private_mode=True)
     finally:
         server.should_exit = True
@@ -72,7 +115,10 @@ def main():
         # Re-check immediately before launching; normal installer UI, no silent installation.
         if backend.updater.signer(backend.UPDATE_PENDING) != backend.updater.current_signer() or not backend.updater.current_signer():
             raise RuntimeError("Firma de actualización inválida.")
-        subprocess.Popen([str(backend.UPDATE_PENDING), "/CLOSEAPPLICATIONS"], creationflags=0x08000000)
+        args = [str(backend.UPDATE_PENDING), "/CLOSEAPPLICATIONS"]
+        if backend.UPDATE_STATE.get("incremental"):
+            args += ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+        subprocess.Popen(args, creationflags=0x08000000)
 
 
 if __name__ == "__main__":

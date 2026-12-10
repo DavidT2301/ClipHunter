@@ -753,7 +753,8 @@ $('update-check').onclick=async()=>{
   try{
     const x=await api('/api/updates');
     if(!x.available){say('ClipHunter '+x.current+' · No hay una versión nueva publicada.');return}
-    if(!window.confirm('Descargar ClipHunter '+x.available+'? El instalador puede no tener firma digital. Windows decidirá si permite ejecutarlo.'))return;
+    const kind=x.incremental?'actualización incremental':'instalador completo (no existe un parche para tu versión)';
+    if(!window.confirm('Descargar '+kind+' de ClipHunter '+x.available+' ('+(x.size/1048576).toFixed(1)+' MB)? Windows verificará la firma del instalador.'))return;
     saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}
     await api('/api/updates/prepare',{});
     for(;;){

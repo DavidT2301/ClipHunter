@@ -12,7 +12,7 @@ import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-VERSION = "0.6.3"
+VERSION = "0.6.4"
 REPO = "DavidT2301/ClipHunter"
 RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASE_PAGE = f"https://github.com/{REPO}/releases"
@@ -47,15 +47,18 @@ def release_info():
     tag = release.get("tag_name", "")
     if release.get("draft") or release.get("prerelease") or version_tuple(tag) <= version_tuple(VERSION):
         return None
-    for asset in release.get("assets", []):
-        if asset.get("name") != ASSET:
+    assets = release.get("assets", [])
+    patch = f"ClipHunter-Patch-{VERSION}-x64.exe"
+    selected = patch if any(a.get("name") == patch for a in assets) else ASSET
+    for asset in assets:
+        if asset.get("name") != selected:
             continue
-        expected = f"https://github.com/{REPO}/releases/download/{tag}/{ASSET}"
+        expected = f"https://github.com/{REPO}/releases/download/{tag}/{selected}"
         digest = asset.get("digest", "")
         size = asset.get("size", 0)
         if asset.get("browser_download_url") != expected or not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest) or type(size) is not int or not 0 < size <= MAX_BYTES:
             raise ValueError("Metadatos de actualización inválidos")
-        return {"version": tag.lstrip("v"), "url": expected, "sha256": digest[7:], "size": size}
+        return {"version": tag.lstrip("v"), "url": expected, "sha256": digest[7:], "size": size, "incremental": selected == patch}
     return None
 
 def signer(path):

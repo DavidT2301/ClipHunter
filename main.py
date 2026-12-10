@@ -251,7 +251,7 @@ def check_update():
     try:
         release = updater.release_info()
         return {"current": updater.VERSION, "available": release["version"] if release else None,
-                "trusted": bool(updater.current_signer()), "release_url": updater.RELEASE_PAGE}
+                "incremental": bool(release and release.get("incremental")), "size": release["size"] if release else 0, "trusted": bool(updater.current_signer()), "release_url": updater.RELEASE_PAGE}
     except Exception as exc:
         import logging
         logging.getLogger(__name__).warning("Update check failed", exc_info=True)
@@ -303,7 +303,7 @@ def update_worker():
             signed = False
         with UPDATE_LOCK:
             UPDATE_FILE = path
-            UPDATE_STATE.update(state="ready", version=release["version"], signed=signed)
+            UPDATE_STATE.update(state="ready", version=release["version"], signed=signed, incremental=release.get("incremental", False))
     except Exception:
         import logging
         logging.getLogger(__name__).warning("Update download failed", exc_info=True)

@@ -21,3 +21,7 @@ Opt-in integrated download with byte progress and SHA-256 validation. Unsigned i
 ## 0.6.3
 
 Track media subprocesses started by ClipHunter and terminate them on desktop shutdown, including capture, probing and export; reject new media processes once shutdown begins. No unrelated system FFmpeg processes are terminated.
+
+## 0.6.4
+
+The release publishes a SHA-256 file manifest of the installed bundle. Subsequent builds can produce a version-specific Inno Setup patch containing only added or changed files, excluding unchanged media tools and runtime files. When the previous manifest is unavailable, files have been removed, or the user skips versions, the full installer remains an explicitly confirmed fallback. 0.6.4 is the bootstrap release. The patch is accepted only for its matching installed version. Signed matching-publisher patches can install silently and restart the app; unsigned beta patches still require manual execution. No update touches the separate user data directory. Windows installation and restart remain to be smoke-tested. The native close event no longer waits synchronously on WebView JavaScript; final snapshot collection times out after four seconds if the renderer is unresponsive.

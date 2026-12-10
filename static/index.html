@@ -143,6 +143,7 @@ label input{width:96px}
       <div class="row"><button id="addsf">Subir sonido</button><select id="sflib"></select></div>
       <input type="file" id="fim" accept="image/*" hidden><input type="file" id="fmu" accept="audio/*" hidden><input type="file" id="fsf" accept="audio/*" hidden>
       <div class="row" style="justify-content:center"><button id="export" class="primary">Exportar vertical</button></div>
+      <div id="export-progress" hidden><progress id="export-meter" max="100" value="0" style="width:100%"></progress><span id="export-status" role="status" class="mute"></span></div>
       <div id="out"></div>
     </section>
   </div>
@@ -500,13 +501,24 @@ $('export').onclick=async()=>{
   const start=parseT($('t0').value)||0, end=parseT($('t1').value);
   if(end!==null&&end<=start) return say('El fin debe ser mayor que el inicio.',1);
   saveProject(); const exportingId=current.id; say('Exportando… puede tardar unos segundos.');$('export').disabled=true;
+  const jobId=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+  $('export-progress').hidden=false;$('export-meter').value=0;$('export-status').textContent='En cola…';
+  let polling=true;
+  async function pollProgress(){
+    try{const job=await api('/api/export/progress/'+jobId);if(!polling)return;
+      if(job.state==='rendering'){$('export-meter').value=Math.max($('export-meter').value,job.percent);$('export-status').textContent='Exportando: '+$('export-meter').value+'%'}
+    }catch{}
+    if(polling)setTimeout(pollProgress,700);
+  }
+  pollProgress();
   try{
-    const r=await api('/api/export',{clip_id:current.id,start,end,layout:$('layout').value,crop_x:$('cropx').value/100,ratio:$('ratio').value/100,top:{x:$('ax').value/100,y:$('ay').value/100,z:$('az').value/100},bottom:{x:$('bx').value/100,y:$('by').value/100,z:$('bz').value/100},texts:texts.filter(t=>t.text.trim()),videos:vids.map(v=>({asset:v.asset,x:v.x,y:v.y,w:v.w,t0:v.t0,t1:v.t1,offset:v.offset,vol:v.vol})),images:imgs.map(i=>({asset:i.asset,x:i.x,y:i.y,w:i.w,t0:i.t0,t1:i.t1})),music:music?{asset:music.asset,offset:music.offset,vol:music.vol}:null,sounds:sounds.map(s=>({asset:s.asset,at:s.at,vol:s.vol})),orig_vol:$('ov').value/100});
-    if(current?.id!==exportingId){say('Exportación completada: '+r.url);$('export').disabled=false;return}
+    const r=await api('/api/export',{clip_id:current.id,job_id:jobId,start,end,layout:$('layout').value,crop_x:$('cropx').value/100,ratio:$('ratio').value/100,top:{x:$('ax').value/100,y:$('ay').value/100,z:$('az').value/100},bottom:{x:$('bx').value/100,y:$('by').value/100,z:$('bz').value/100},texts:texts.filter(t=>t.text.trim()),videos:vids.map(v=>({asset:v.asset,x:v.x,y:v.y,w:v.w,t0:v.t0,t1:v.t1,offset:v.offset,vol:v.vol})),images:imgs.map(i=>({asset:i.asset,x:i.x,y:i.y,w:i.w,t0:i.t0,t1:i.t1})),music:music?{asset:music.asset,offset:music.offset,vol:music.vol}:null,sounds:sounds.map(s=>({asset:s.asset,at:s.at,vol:s.vol})),orig_vol:$('ov').value/100});
+    $('export-meter').value=100;$('export-status').textContent='Exportación completada';
+    if(current?.id!==exportingId){say('Exportación completada: '+r.url);return}
     $('out').innerHTML=`<video src="${r.url}" controls></video><div class="row" style="justify-content:center"><a href="${r.url}" download><button class="primary">Descargar (${fmt(r.duration)})</button></a></div>`;
     say('Exportado en 1080×1920.');
-  }catch(e){say(e.message,1)}
-  $('export').disabled=false;
+  }catch(e){say(e.message,1);$('export-status').textContent='Error al exportar'}
+  finally{polling=false;$('export').disabled=false;}
 };
 // Timeline shares the editor model; no separate render/export state.
 let timelineSelection=null, timelineDragging=false;

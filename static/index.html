@@ -70,22 +70,28 @@ button,input,select,textarea{color:var(--text);background:#fff;border:1px solid 
 @media(max-width:900px){main{padding:20px 18px}.topbar{padding:12px 18px;gap:10px}.nav-btn{padding:8px 12px}.capture-grid,.editor-grid{grid-template-columns:1fr}.preview-pair{grid-template-columns:minmax(270px,1fr) minmax(0,1fr)}.pagehead{align-items:start}.statusbar{padding-inline:18px}}
 @media(max-width:600px){.topbar{flex-wrap:wrap}.topbar nav{order:3;width:100%}.nav-btn{flex:1}.help-btn span{display:none}.pagehead{flex-direction:column}.source-input{flex-direction:column}.preview-pair{grid-template-columns:1fr}.tour-shell{grid-template-columns:1fr}.tour-visual{padding:18px;gap:10px}.tour-art{min-height:100px}.art-screen{height:60px}.tour-copy{padding:20px}.tour-copy h2{font-size:24px}.history{margin-left:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+:root{--bg:#f4f1ec;--panel:#fffcf7;--line:#ddd5ca;--text:#302c28;--mute:#70645a;--accent:#8e5840;--rec:#b84040;--ok:#39745b;--soft:#eee6dc;--navy:#403830;color-scheme:light}
+:root[data-theme=dark]{--bg:#242321;--panel:#302e2b;--line:#514b45;--text:#f5ede3;--mute:#c1b5a8;--accent:#e1a57b;--rec:#e25d5d;--ok:#8bc6a9;--soft:#3d3731;--navy:#f5ede3;color-scheme:dark}
+body,.topbar,.statusbar,section,.source-input input,button,input,select,textarea,nav,.nav-btn.active,.clip,.empty-library,.editor-empty,.vertical-preview,.source-preview,.tool-group,.txi,#tour,.tl-lane,#state,kbd{background:var(--panel);color:var(--text);border-color:var(--line);box-shadow:none}
+body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview,.source-preview,.tl-lane,#state,kbd{background:var(--soft)}
+.topbar{padding:10px 22px}.brandmark{background:var(--accent);color:var(--bg);box-shadow:none;border-radius:7px}.brand small{letter-spacing:.4px;font-size:11px}.nav-btn.active{color:var(--accent);border:1px solid var(--line)}button:hover{background:var(--soft);border-color:var(--accent)}button.primary,.clip .ed{background:var(--accent);color:var(--bg);border-color:var(--accent);box-shadow:none}button.primary:hover{filter:brightness(.93);background:var(--accent)}.step-number,.pill,.tour-tip{background:var(--soft);color:var(--accent)}.eyebrow{display:none}.pagehead h1{font-size:27px;letter-spacing:-.6px}.pagehead{margin-bottom:16px}section{border-radius:9px}.media-empty{background:#39342f}.play-icon{background:#ffffff16;border-color:#ffffff30}.tour-visual{background:#634b3e}.art-screen{background:#986a51}.tour-dots span.active,.status-dot{background:var(--accent)}.clip.sel{border-color:var(--accent);box-shadow:none}.clip .del{color:var(--rec)}.empty-library>span{color:var(--accent)}.header-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.folder-strip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.folder-strip button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft)}.clip select{width:100%;font-size:12px;margin-top:6px;padding:5px}.folder-form{display:flex;gap:6px;margin-bottom:10px}.folder-form input{width:100%;min-width:0}.clip .row{gap:4px}.clip .row button{padding:4px 6px}.clip video{background:#292521}.account-dialog{width:420px;max-width:94vw;padding:26px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)}.account-dialog::backdrop{background:#201b18dc}.account-dialog input{width:100%}.account-dialog form{display:grid;gap:14px}.account-dialog h2{font-size:24px}.account-dialog p{color:var(--mute)}.account-dialog .err{min-height:20px}.tour-copy p,.section-heading p{color:var(--mute)}.tl-bar{color:white}input[type=range]{accent-color:var(--accent)}
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>STUDIO / BETA</small></div></div>
-  <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">01 · Capturar</button><button id="nav-edit" class="nav-btn" aria-pressed="false">02 · Editar</button></nav>
-  <button id="help" class="help-btn">? <span>Guía rápida</span></button>
+  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>Editor de clips · Beta</small></div></div>
+  <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
+  <div class="header-actions"><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
 <div class="statusbar" role="status"><span class="status-dot"></span><div id="msg" class="mute">Listo para empezar. Carga un vídeo o una transmisión.</div></div>
 <main>
   <div id="capture-page" class="workspace">
-    <div class="pagehead"><div><span class="eyebrow">ESPACIO DE CAPTURA</span><h1>Convierte momentos en clips.</h1><p>Conecta una fuente, encuentra el momento y guárdalo en segundos.</p></div><span class="pill">● Buffer de hasta 10 min</span></div>
+    <div class="pagehead"><div><span class="eyebrow">ESPACIO DE CAPTURA</span><h1>Capturar clips</h1><p>Conecta una fuente, encuentra el momento y guárdalo en segundos.</p></div><span class="pill">● Buffer de hasta 10 min</span></div>
     <div class="capture-grid">
       <section class="source-card">
         <div class="section-heading"><span class="step-number">1</span><div><h2>Conecta una fuente</h2><p>Pega el enlace de un directo o vídeo.</p></div></div>
-        <div class="source-input"><input id="url" type="text" placeholder="https://…" aria-label="Link del stream"><button id="load" class="primary">Conectar fuente →</button></div>
+        <div class="source-input"><input id="url" type="text" placeholder="https://…" aria-label="Link del stream"><button id="load" class="primary">Conectar</button></div>
         <div class="media-box"><video id="player" controls muted playsinline></video><div id="player-empty" class="media-empty"><span class="play-icon">▶</span><strong>Tu transmisión aparecerá aquí</strong><small>Conecta una fuente para iniciar el buffer.</small></div></div>
         <div class="row player-actions"><button id="golive">↗ Ir al vivo</button><span id="state" class="mute">Sin cargar</span></div>
         <div class="capture-controls"><div class="section-heading"><span class="step-number">2</span><div><h2>Captura el momento</h2><p>Guarda segundos anteriores o graba a tu ritmo.</p></div></div>
@@ -93,11 +99,11 @@ button,input,select,textarea{color:var(--text);background:#fff;border:1px solid 
           <div class="row"><label>Duración personalizada (s)<input id="bn" type="number" min="3" max="600" value="20"></label><button id="bc">Guardar clip</button><span class="mute">Atajo <kbd>C</kbd></span></div>
         </div>
       </section>
-      <section class="library-card"><div class="section-heading"><span class="step-number">3</span><div><h2>Biblioteca de clips</h2><p>Selecciona uno y pulsa Editar.</p></div></div><div id="clips"><div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div></div></section>
+      <section class="library-card"><div class="section-heading"><span class="step-number">3</span><div><h2>Biblioteca de clips</h2><p>Selecciona uno y pulsa Editar.</p></div></div><div class="folder-form"><input id="folder-name" type="text" maxlength="80" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto"><button id="folder-add">+ Crear</button></div><div id="folders" class="folder-strip"></div><div id="clips"><div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div></div></section>
     </div>
   </div>
   <div id="edit-page" class="workspace" hidden>
-    <div class="pagehead"><div><span class="eyebrow">ESTUDIO DE EDICIÓN</span><h1>Hazlo tuyo.</h1><p>Recorta, cambia el encuadre y añade capas a tu vídeo vertical.</p></div><button id="back-capture">← Ir a captura</button></div>
+    <div class="pagehead"><div><span class="eyebrow">ESTUDIO DE EDICIÓN</span><h1>Editar clip</h1><p>Recorta, cambia el encuadre y añade capas a tu vídeo vertical.</p></div><button id="back-capture">← Ir a captura</button></div>
     <div id="editor-empty" class="editor-empty"><span>✦</span><h2>Elige un clip para comenzar</h2><p>Captúralo desde una fuente o abre uno guardado en tu biblioteca.</p><button id="choose-clip" class="primary">Ir a la biblioteca</button></div>
     <div id="editor-tools" class="editor-grid" hidden>
       <section class="preview-card"><div class="section-heading"><span class="step-number">01</span><div><h2>Vista previa</h2><p>Comprueba el resultado vertical.</p></div><div class="history"><button id="undo" disabled>↶ Deshacer</button><button id="redo" disabled>↷ Rehacer</button></div></div>
@@ -177,10 +183,13 @@ button,input,select,textarea{color:var(--text);background:#fff;border:1px solid 
   </div>
 </main>
 <dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
+<dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const player=$('player'), fg=$('fg'), bg=$('bg');
 let hls=null, recStart=null, recTimer=null, current=null;
+let activeFolder=null, folderList=[], accountReady=false, registered=false;
+let pendingEdit=Promise.resolve();
 
 const say=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':'mute'};
 const api=async(p,body,method)=>{
@@ -219,6 +228,7 @@ const edge=()=>player.seekable.length?player.seekable.end(player.seekable.length
 const lag=()=>Math.max(0,edge()-player.currentTime);
 $('golive').onclick=()=>{player.currentTime=edge()};
 setInterval(async()=>{
+  if(!accountReady)return;
   if(!hls) return;
   try{const s=await api('/api/status');
     $('state').innerHTML=(lag()<8?'<span class="live">● En vivo</span> · ':'')+'buffer '+fmt(s.buffered);
@@ -227,7 +237,7 @@ setInterval(async()=>{
 
 // ---- clips ----
 async function clip(back,endOffset){
-  try{say('Creando clip…');const c=await api('/api/clip',{back,end_offset:endOffset});say('Clip guardado ('+fmt(c.duration)+').');await refresh();select(c.id)}
+  try{say('Creando clip…');const c=await api('/api/clip',{back,end_offset:endOffset});if(activeFolder)await api('/api/clips/'+c.id+'/folder',{folder:activeFolder},'PUT');say('Clip guardado ('+fmt(c.duration)+').');await refresh();select(c.id)}
   catch(e){say(e.message,1)}
 }
 [[10,'b10'],[30,'b30'],[60,'b60']].forEach(([n,id])=>$(id).onclick=()=>clip(n,lag()));
@@ -245,17 +255,32 @@ $('rec').onclick=()=>{
 };
 
 async function refresh(){
-  const list=await api('/api/clips'); const box=$('clips'); box.innerHTML='';
+  await pendingEdit;const all=await api('/api/clips');folderList=await api('/api/folders');paintFolders();const list=all.filter(c=>!activeFolder||c.folder===activeFolder); const box=$('clips'); box.innerHTML='';
   if(!list.length) box.innerHTML='<div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div>';
   list.forEach(c=>{
     const d=document.createElement('div'); d.className='clip'+(current&&current.id===c.id?' sel':''); d.dataset.id=c.id;
     d.innerHTML=`<video src="${c.url}" muted preload="metadata"></video><div class="row"><span class="mute">${fmt(c.duration)}</span><button class="ed">Editar</button><button class="del">Borrar</button></div>`;
     d.querySelector('.ed').onclick=()=>select(c.id,list);
     d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){historyByClip.delete(c.id);current=null;updateEditor();historyButtons();$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
-    box.appendChild(d);
+    const move=document.createElement('select'); move.setAttribute('aria-label','Mover clip a proyecto');
+    move.add(new Option('Sin carpeta',''));folderList.forEach(f=>move.add(new Option(f.name,f.id)));move.value=c.folder||'';
+    move.onchange=async()=>{try{await api('/api/clips/'+c.id+'/folder',{folder:move.value||null},'PUT');await refresh()}catch(e){say(e.message,1)}};
+    d.append(move);box.appendChild(d);
   });
-  window._list=list;
+  window._list=all;
 }
+function persistEdit(id,snapshot){
+  const c=(window._list||[]).find(x=>x.id===id);if(c)c.snapshot=snapshot;if(current?.id===id)current.snapshot=snapshot;
+  pendingEdit=pendingEdit.catch(()=>{}).then(()=>api('/api/clips/'+id+'/edit',{snapshot},'PUT')).catch(e=>say('No se pudo guardar: '+e.message,1));
+}
+function paintFolders(){
+  const el=$('folders');el.replaceChildren();
+  for(const f of [{id:null,name:'Todos'},...folderList]){
+    const b=document.createElement('button');b.textContent=f.name;b.setAttribute('aria-pressed',String(activeFolder===f.id));
+    b.onclick=()=>{activeFolder=f.id;refresh().catch(e=>say(e.message,1))};el.append(b);
+  }
+}
+$('folder-add').onclick=async()=>{try{const f=await api('/api/folders',{name:$('folder-name').value});$('folder-name').value='';activeFolder=f.id;await refresh()}catch(e){say(e.message,1)}};
 const projectKey=id=>'cliphunter:project:v1:'+id;
 const controls=['t0','t1','layout','cropx','ratio','ax','ay','az','bx','by','bz','ov'];
 let savedSnapshot='';
@@ -274,7 +299,7 @@ function restoreSnapshot(snapshot){
   selTx=selIm=selVo=-1;timelineSelection=null;
   renderTexts();renderImgs();renderAudio();renderVids();applyLayout();src.volume=Math.min(1,+$('ov').value/100);
   savedSnapshot=snapshot;
-  try{localStorage.setItem(projectKey(current.id),snapshot)}catch(e){say('No se pudo guardar: '+e.message,1)}
+  try{persistEdit(current.id,snapshot);localStorage.setItem(projectKey(current.id),snapshot)}catch(e){say('No se pudo guardar: '+e.message,1)}
   renderTimeline();historyButtons();
 }
 function stepHistory(redo){
@@ -293,7 +318,7 @@ function saveProject(){
   try{
     const state={controls:Object.fromEntries(controls.map(id=>[id,$(id).value])),texts,imgs,music,sounds,vids};
     const serialized=JSON.stringify(state);
-    if(serialized!==savedSnapshot){localStorage.setItem(projectKey(current.id),serialized);savedSnapshot=serialized;recordHistory(serialized);renderTimeline()}
+    if(serialized!==savedSnapshot){persistEdit(current.id,serialized);localStorage.setItem(projectKey(current.id),serialized);savedSnapshot=serialized;recordHistory(serialized);renderTimeline()}
   }catch(e){say('No se pudo guardar el proyecto: '+e.message,1)}
 }
 function select(id,list){
@@ -306,7 +331,7 @@ function select(id,list){
   savedSnapshot='';
   timelineSelection=null;
   try{
-    const raw=localStorage.getItem(projectKey(id));
+    const raw=c.snapshot||localStorage.getItem(projectKey(id));
     if(raw){
       const state=JSON.parse(raw);
       controls.forEach(key=>{if(state.controls?.[key]!=null)$(key).value=state.controls[key]});
@@ -693,9 +718,29 @@ $('tour-prev').onclick=()=>{if(tourIndex>0){tourIndex--;paintTour()}};
 $('tour-next').onclick=()=>{if(tourIndex===tourSteps.length-1)closeTour();else{tourIndex++;paintTour()}};
 $('tour-skip').onclick=closeTour;
 $('tour').addEventListener('cancel',e=>{e.preventDefault();closeTour()});
-api('/api/preferences/onboarding').then(p=>{if(!p.completed)openTour()}).catch(()=>openTour());
-
-refresh().catch(e=>say(e.message,1)); loadAssets().catch(e=>say(e.message,1));
+function applyTheme(theme){document.documentElement.dataset.theme=theme;$('theme-toggle').textContent=theme==='dark'?'Modo claro':'Modo oscuro'}
+$('theme-toggle').onclick=async()=>{try{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';await api('/api/preferences/theme',{theme},'PUT');applyTheme(theme)}catch(e){say(e.message,1)}};
+async function startWorkspace(){
+  accountReady=true;
+  const pref=await api('/api/preferences/theme');applyTheme(pref.theme);
+  await Promise.all([refresh(),loadAssets()]);
+  const p=await api('/api/preferences/onboarding');if(!p.completed)openTour();
+}
+function showAccount(){
+  $('account-title').textContent=registered?'Inicia sesión':'Crea tu cuenta';
+  $('account-submit').textContent=registered?'Iniciar sesión':'Crear cuenta';
+  $('account-password').autocomplete=registered?'current-password':'new-password';
+  $('account-dialog').showModal();
+}
+$('account-dialog').addEventListener('cancel',e=>e.preventDefault());
+$('account-form').onsubmit=async e=>{
+  e.preventDefault();$('account-submit').disabled=true;$('account-error').textContent='';
+  try{await api('/api/account/'+(registered?'login':'register'),{email:$('account-email').value,password:$('account-password').value});registered=true;$('account-password').value='';$('account-dialog').close();$('account-out').hidden=false;await startWorkspace()}
+  catch(e){$('account-error').textContent=e.message;if(!$('account-dialog').open)say(e.message,1)}
+  finally{$('account-submit').disabled=false}
+};
+$('account-out').onclick=async()=>{try{saveProject();await pendingEdit;await api('/api/account/logout',{});location.reload()}catch(e){say(e.message,1)}};
+(async()=>{const a=await api('/api/account/status');registered=a.registered;if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
 </script>
 </body>
 </html>

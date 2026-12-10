@@ -11,8 +11,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Install build dependencies
@@ -57,7 +57,7 @@ jobs:
           & $iscc desktop/setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
           Get-FileHash release/ClipHunter-Desktop-Setup-x64.exe -Algorithm SHA256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ClipHunter-Desktop-Setup-x64
           path: release/ClipHunter-Desktop-Setup-x64.exe

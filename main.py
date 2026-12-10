@@ -1,5 +1,7 @@
 """ClipHunter - Fase 1: buffer en vivo, clips al instante, recorte y exportación vertical."""
 import re, shutil, subprocess, sys, threading, time, uuid, os, secrets, base64, binascii
+import hashlib, json, sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
 
@@ -15,6 +17,8 @@ DESKTOP = os.environ.get("CLIPHUNTER_DESKTOP") == "1"
 DESKTOP_BOOTSTRAP = os.environ.get("CLIPHUNTER_BOOTSTRAP", "")
 DESKTOP_COOKIE = secrets.token_urlsafe(32) if DESKTOP else ""
 DESKTOP_LOCK = threading.Lock()
+ACCOUNT_ACTIVE = False
+LOGIN_NEXT = 0.0
 BUF, CLIPS, ASSETS = DATA / "buffer", DATA / "clips", DATA / "assets"
 SEG_SECONDS = 2
 BUFFER_SECONDS = 600  # cuánto se guarda hacia atrás (10 min)
@@ -68,6 +72,8 @@ async def authenticate(request, call_next):
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
         if request.headers.get("Sec-Fetch-Site") == "cross-site":
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+    if DESKTOP and not ACCOUNT_ACTIVE and request.url.path not in {"/", "/api/account/status", "/api/account/register", "/api/account/login", "/vendor/hls.min.js"}:
+        return JSONResponse({"detail": "Inicia sesión primero"}, status_code=401)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -83,6 +89,155 @@ async def no_cache_buffer(request, call_next):
         resp.headers["Cache-Control"] = "no-store"
     return resp
 
+
+# Local workspace catalog; no external account service or cloud storage.
+@contextmanager
+def db():
+    conn = sqlite3.connect(DATA / "workspace.sqlite3", timeout=10)
+    conn.execute("CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY CHECK(id=1), email TEXT, salt TEXT, digest TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS folders (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE)")
+    conn.execute("CREATE TABLE IF NOT EXISTS clip_folder (clip TEXT PRIMARY KEY, folder TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS edits (clip TEXT PRIMARY KEY, snapshot TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT)")
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+class Credentials(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=256)
+
+def password_digest(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 600_000).hex()
+
+@app.get("/api/account/status")
+def account_status():
+    if not DESKTOP:
+        return {"required": False, "active": True}
+    with db() as conn:
+        row = conn.execute("SELECT email FROM account WHERE id=1").fetchone()
+    return {"required": True, "registered": bool(row), "active": ACCOUNT_ACTIVE, "email": row[0] if row and ACCOUNT_ACTIVE else None}
+
+@app.post("/api/account/register")
+def register(r: Credentials):
+    global ACCOUNT_ACTIVE
+    if not DESKTOP:
+        raise HTTPException(404)
+    email = r.email.strip().lower()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(400, "Correo inválido")
+    with DESKTOP_LOCK, db() as conn:
+        if conn.execute("SELECT id FROM account").fetchone():
+            raise HTTPException(409, "Ya existe una cuenta local")
+        salt = secrets.token_hex(16)
+        conn.execute("INSERT INTO account VALUES (1,?,?,?)", (email, salt, password_digest(r.password, salt)))
+    ACCOUNT_ACTIVE = True
+    return {"email": email}
+
+@app.post("/api/account/login")
+def login(r: Credentials):
+    global ACCOUNT_ACTIVE, LOGIN_NEXT
+    if not DESKTOP:
+        raise HTTPException(404)
+    with DESKTOP_LOCK, db() as conn:
+        if time.monotonic() < LOGIN_NEXT:
+            raise HTTPException(429, "Espera unos segundos")
+        LOGIN_NEXT = time.monotonic() + 2
+        row = conn.execute("SELECT email,salt,digest FROM account WHERE id=1").fetchone()
+        if not row or not secrets.compare_digest(password_digest(r.password,row[1]),row[2]) or r.email.strip().lower() != row[0]:
+            raise HTTPException(401, "Correo o contraseña incorrectos")
+        ACCOUNT_ACTIVE = True
+    return {"email": row[0]}
+
+@app.post("/api/account/logout")
+def logout():
+    global ACCOUNT_ACTIVE
+    ACCOUNT_ACTIVE = False
+    stop_buffer()
+    return {"ok": True}
+
+class FolderName(BaseModel):
+    name: str = Field(min_length=1,max_length=80)
+
+class MoveClip(BaseModel):
+    folder: Optional[str] = None
+
+@app.get("/api/folders")
+def folders():
+    with db() as conn:
+        return [{"id": i,"name": n} for i,n in conn.execute("SELECT id,name FROM folders ORDER BY name")]
+
+@app.post("/api/folders")
+def create_folder(r: FolderName):
+    name = r.name.strip()
+    if not name:
+        raise HTTPException(400,"Escribe un nombre")
+    fid = uuid.uuid4().hex
+    try:
+        with db() as conn:
+            conn.execute("INSERT INTO folders VALUES (?,?)",(fid,name))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,"Ya existe esa carpeta")
+    return {"id":fid,"name":name}
+
+@app.put("/api/folders/{fid}")
+def rename_folder(fid: str,r: FolderName):
+    if not r.name.strip():
+        raise HTTPException(400,"Escribe un nombre")
+    try:
+        with db() as conn:
+            if not conn.execute("UPDATE folders SET name=? WHERE id=?",(r.name.strip(),fid)).rowcount:
+                raise HTTPException(404,"Carpeta no encontrada")
+    except sqlite3.IntegrityError:
+        raise HTTPException(409,"Ya existe esa carpeta")
+    return {"ok":True}
+
+@app.put("/api/clips/{cid}/folder")
+def move_clip(cid: str,r: MoveClip):
+    valid_id(cid)
+    if not (CLIPS / f"clip_{cid}.mp4").is_file():
+        raise HTTPException(404,"Clip no encontrado")
+    with db() as conn:
+        if r.folder and not conn.execute("SELECT id FROM folders WHERE id=?",(r.folder,)).fetchone():
+            raise HTTPException(404,"Carpeta no encontrada")
+        conn.execute("INSERT OR REPLACE INTO clip_folder VALUES (?,?)",(cid,r.folder))
+    return {"ok":True}
+
+class Snapshot(BaseModel):
+    snapshot: str = Field(max_length=500_000)
+
+@app.put("/api/clips/{cid}/edit")
+def store_edit(cid: str,r: Snapshot):
+    valid_id(cid)
+    if not (CLIPS / f"clip_{cid}.mp4").is_file():
+        raise HTTPException(404,"Clip no encontrado")
+    try:
+        if not isinstance(json.loads(r.snapshot),dict):
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(400,"Proyecto inválido")
+    with db() as conn:
+        conn.execute("INSERT OR REPLACE INTO edits VALUES (?,?)",(cid,r.snapshot))
+    return {"ok":True}
+
+class Theme(BaseModel):
+    theme: str
+
+@app.get("/api/preferences/theme")
+def theme():
+    with db() as conn:
+        row=conn.execute("SELECT value FROM preferences WHERE key='theme'").fetchone()
+    return {"theme":row[0] if row else "light"}
+
+@app.put("/api/preferences/theme")
+def set_theme(r: Theme):
+    if r.theme not in {"light","dark"}:
+        raise HTTPException(400,"Tema inválido")
+    with db() as conn:
+        conn.execute("INSERT OR REPLACE INTO preferences VALUES ('theme',?)",(r.theme,))
+    return {"theme":r.theme}
 
 # ---------- utilidades ----------
 def run(cmd, **kw):
@@ -281,7 +436,10 @@ def make_clip(r: ClipReq):
 @app.get("/api/clips")
 def list_clips():
     files = sorted(CLIPS.glob("clip_*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-    return [{"id": f.stem[5:], "url": f"/files/{f.name}", "duration": probe_duration(f)} for f in files]
+    with db() as conn:
+        mapping = dict(conn.execute("SELECT clip,folder FROM clip_folder"))
+        edits = dict(conn.execute("SELECT clip,snapshot FROM edits"))
+    return [{"id": f.stem[5:], "url": f"/files/{f.name}", "duration": probe_duration(f), "folder":mapping.get(f.stem[5:]), "snapshot":edits.get(f.stem[5:])} for f in files]
 
 
 @app.delete("/api/clips/{cid}")
@@ -289,6 +447,9 @@ def delete_clip(cid: str):
     valid_id(cid)
     for f in CLIPS.glob(f"*{cid}*"):
         f.unlink()
+    with db() as conn:
+        conn.execute("DELETE FROM clip_folder WHERE clip=?",(cid,))
+        conn.execute("DELETE FROM edits WHERE clip=?",(cid,))
     return {"ok": True}
 
 

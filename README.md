@@ -117,3 +117,11 @@ clips base en una misma secuencia.
 Prueba de lógica JavaScript (requiere Node.js):
 
     node tests/test_timeline.js
+
+## Deshacer y rehacer
+
+Los botones del editor permiten retroceder o repetir hasta 50 cambios
+por clip en la sesión actual. También puedes usar Ctrl+Z, Ctrl+Y o
+Ctrl+Mayús+Z (Cmd en macOS), fuera de los campos de edición. Los estados
+restaurados se guardan automáticamente; el historial de deshacer no
+persiste al cerrar o recargar la página.

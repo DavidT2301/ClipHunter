@@ -3,11 +3,12 @@
 #endif
 [Setup]
 AppId=ClipHunterDesktop
-AppName=ClipHunter
+AppName=ClipsHunter
+AppPublisher=DT-Studios
 VersionInfoVersion=0.7.0.0
 AppVersion=0.7.0
 DefaultDirName={localappdata}\Programs\ClipHunter
-DefaultGroupName=ClipHunter
+DefaultGroupName=ClipsHunter
 #if PatchBase != ""
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -32,8 +33,8 @@ Source: "..\dist\ClipHunter\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreve
 Source: "..\vendor\WebView2.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 #endif
 [Icons]
-Name: "{group}\ClipHunter"; Filename: "{app}\ClipHunter.exe"
-Name: "{autodesktop}\ClipHunter"; Filename: "{app}\ClipHunter.exe"; Tasks: desktopicon
+Name: "{group}\ClipsHunter"; Filename: "{app}\ClipHunter.exe"
+Name: "{autodesktop}\ClipsHunter"; Filename: "{app}\ClipHunter.exe"; Tasks: desktopicon
 [Tasks]
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"
 [Run]
@@ -43,7 +44,7 @@ Filename: "{tmp}\WebView2.exe"; Parameters: "/silent /install"; StatusMsg: "Prep
 #if PatchBase != ""
 Filename: "{app}\ClipHunter.exe"; Flags: nowait
 #else
-Filename: "{app}\ClipHunter.exe"; Description: "Abrir ClipHunter"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\ClipHunter.exe"; Description: "Abrir ClipsHunter"; Flags: postinstall nowait skipifsilent
 #endif
 
 #if PatchBase != ""
@@ -52,6 +53,6 @@ function InitializeSetup(): Boolean;
 var Installed: String;
 begin
   Result := RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\ClipHunterDesktop_is1', 'DisplayVersion', Installed) and (Installed = '{#PatchBase}');
-  if not Result then MsgBox('Esta actualización requiere ClipHunter {#PatchBase}.', mbError, MB_OK);
+  if not Result then MsgBox('Esta actualización requiere ClipsHunter {#PatchBase}.', mbError, MB_OK);
 end;
 #endif

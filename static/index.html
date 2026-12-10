@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClipHunter</title>
+<title>ClipsHunter</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"></script>
 <style>
 :root{--bg:#171a23;--panel:#212636;--line:#323a50;--text:#e9ecf4;--mute:#97a0b8;--rec:#ff4d5e;--accent:#ffc247;--ok:#5fd4a3}
@@ -80,7 +80,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.7.0</span></small></div></div>
+  <div class="brand"><span class="brandmark">CH</span><div><b>ClipsHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.7.0</span></small></div></div>
   <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-smart" class="nav-btn" aria-pressed="false">Smart Clips</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
   <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><button id="release-notes">Novedades</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
@@ -192,8 +192,8 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
   </div>
 </main>
 <dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
-<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipHunter</h2><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
-<dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
+<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipsHunter</h2><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
+<dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipsHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const player=$('player'), fg=$('fg'), bg=$('bg');
@@ -227,7 +227,7 @@ $('load').onclick=async()=>{
   }catch(e){say(e.message,1);$('state').textContent='Error'}
 };
 function startPlayer(){
-  if(typeof Hls === "undefined"){say("No se cargó el reproductor. Reinicia ClipHunter.",1);return;}
+  if(typeof Hls === "undefined"){say("No se cargó el reproductor. Reinicia ClipsHunter.",1);return;}
   $('player-empty').hidden=true;
   if(hls) hls.destroy();
   hls=new Hls({liveSyncDurationCount:3,backBufferLength:600});
@@ -774,8 +774,8 @@ $('smart-analyze').onclick=async()=>{
 $('nav-edit').onclick=()=>{updateEditor();showWorkspace('edit')};
 $('url').addEventListener('keydown',e=>{if(e.key==='Enter')$('load').click()});
 const tourSteps=[
-  {title:'Bienvenido a ClipHunter',text:'Tu estudio para transformar los mejores momentos de un directo o vídeo en clips verticales. Empieza con la captura y continúa en el editor.',tip:'No necesitas otro programa para editar y exportar.',tag:'CAPTURA · EDITA · EXPORTA',symbol:'✦',chips:['Capturar','Editar','Exportar']},
-  {title:'Conecta tu primera fuente',text:'En Capturar, pega el enlace del directo o vídeo y pulsa Conectar fuente. Cuando aparezca la reproducción, ClipHunter guardará automáticamente un buffer de hasta diez minutos.',tip:'Espera a que el buffer tenga suficientes segundos antes de capturar.',tag:'01 / CONECTAR',symbol:'▶',chips:['URL','Conectar →','En vivo']},
+  {title:'Bienvenido a ClipsHunter',text:'Tu estudio para transformar los mejores momentos de un directo o vídeo en clips verticales. Empieza con la captura y continúa en el editor.',tip:'No necesitas otro programa para editar y exportar.',tag:'CAPTURA · EDITA · EXPORTA',symbol:'✦',chips:['Capturar','Editar','Exportar']},
+  {title:'Conecta tu primera fuente',text:'En Capturar, pega el enlace del directo o vídeo y pulsa Conectar fuente. Cuando aparezca la reproducción, ClipsHunter guardará automáticamente un buffer de hasta diez minutos.',tip:'Espera a que el buffer tenga suficientes segundos antes de capturar.',tag:'01 / CONECTAR',symbol:'▶',chips:['URL','Conectar →','En vivo']},
   {title:'Guarda el momento exacto',text:'¿Acaba de pasar algo divertido? Usa Últimos 10, 30 o 60 segundos. También puedes elegir una duración personalizada o pulsar Grabar y luego Detener.',tip:'Pulsa C en la pantalla de captura para guardar la duración personalizada.',tag:'02 / CAPTURAR',symbol:'●',chips:['10 s','30 s','60 s']},
   {title:'Dale tu estilo al clip',text:'Abre un clip de tu biblioteca con Editar. Ajusta el inicio, fin y encuadre; añade textos, vídeos, imágenes o audio desde Herramientas. La línea de tiempo te permite organizar las capas.',tip:'Reproduce el vídeo original para sincronizar la vista previa vertical.',tag:'03 / EDITAR',symbol:'▯',chips:['Recorte','Texto','Audio']},
   {title:'Exporta y comparte',text:'Cuando el resultado esté listo, pulsa Exportar vertical. Espera a que termine el render y descarga tu archivo MP4 de 1080 × 1920, listo para subirlo donde quieras.',tip:'Puedes volver a abrir esta guía desde la barra superior cuando quieras.',tag:'04 / EXPORTAR',symbol:'↗',chips:['1080 × 1920','MP4','Exportar']}
@@ -786,7 +786,7 @@ function paintTour(){
   $('tour-tip').textContent=s.tip;$('tour-tag').textContent=s.tag;$('tour-count').textContent='PASO '+(tourIndex+1)+' DE '+tourSteps.length;
   $('tour-art').replaceChildren();
   const frame=document.createElement('div');frame.className='art-frame';
-  const title=document.createElement('div');title.className='art-title';title.textContent='CLIPHUNTER / STUDIO';
+  const title=document.createElement('div');title.className='art-title';title.textContent='CLIPSHUNTER / STUDIO';
   const screen=document.createElement('div');screen.className='art-screen';screen.textContent=s.symbol;
   const row=document.createElement('div');row.className='art-row';
   s.chips.forEach((c,i)=>{const n=document.createElement('span');n.className='art-chip'+(i===1?' hot':'');n.textContent=c;row.append(n)});
@@ -812,21 +812,21 @@ $('update-check').onclick=async()=>{
   const b=$('update-check');b.disabled=true;say('Buscando actualizaciones…');
   try{
     const x=await api('/api/updates');
-    if(!x.available){say('ClipHunter '+x.current+' · No hay una versión nueva publicada.');return}
+    if(!x.available){say('ClipsHunter '+x.current+' · No hay una versión nueva publicada.');return}
     const kind=x.incremental?'actualización incremental':'instalador completo (no existe un parche para tu versión)';
-    if(!window.confirm('Descargar '+kind+' de ClipHunter '+x.available+' ('+(x.size/1048576).toFixed(1)+' MB)?'+(x.notes?'\n\n'+x.notes:'')+'\n\nWindows verificará la firma del instalador.'))return;
+    if(!window.confirm('Descargar '+kind+' de ClipsHunter '+x.available+' ('+(x.size/1048576).toFixed(1)+' MB)?'+(x.notes?'\n\n'+x.notes:'')+'\n\nWindows verificará la firma del instalador.'))return;
     saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}
     await api('/api/updates/prepare',{});
     for(;;){
       const p=await api('/api/updates/progress');
       if(p.state==='error')throw Error('No se pudo descargar o verificar la actualización.');
       if(p.state==='ready'){
-        if(p.signed && window.confirm('Instalador firmado y verificado. ¿Preparar la instalación al cerrar ClipHunter?')){
+        if(p.signed && window.confirm('Instalador firmado y verificado. ¿Preparar la instalación al cerrar ClipsHunter?')){
           saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar.',1);return;}
-          await api('/api/updates/install',{});say('Actualización preparada. Cierra ClipHunter para instalarla.');return;
+          await api('/api/updates/install',{});say('Actualización preparada. Cierra ClipsHunter para instalarla.');return;
         }
-        say('Descarga verificada (SHA-256). Cierra ClipHunter antes de instalar.');
-        if(window.confirm('Abrir la carpeta del instalador? Guarda tus cambios y cierra ClipHunter antes de ejecutarlo.'))await api('/api/updates/folder',{});
+        say('Descarga verificada (SHA-256). Cierra ClipsHunter antes de instalar.');
+        if(window.confirm('Abrir la carpeta del instalador? Guarda tus cambios y cierra ClipsHunter antes de ejecutarlo.'))await api('/api/updates/folder',{});
         return;
       }
       const pct=p.total?Math.floor(p.received/p.total*100):0;

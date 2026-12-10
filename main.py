@@ -1,4 +1,4 @@
-"""ClipHunter - Fase 1: buffer en vivo, clips al instante, recorte y exportación vertical."""
+"""ClipsHunter - Fase 1: buffer en vivo, clips al instante, recorte y exportación vertical."""
 import re, shutil, subprocess, sys, threading, time, uuid, os, secrets, base64, binascii
 import hashlib, json, sqlite3
 from contextlib import contextmanager
@@ -25,11 +25,11 @@ BUFFER_SECONDS = 600  # cuánto se guarda hacia atrás (10 min)
 for d in (BUF, CLIPS, ASSETS):
     d.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="ClipHunter")
+app = FastAPI(title="ClipsHunter")
 AUTH_USER = os.environ.get("CLIPHUNTER_USER", "admin")
 AUTH_PASSWORD = os.environ.get("CLIPHUNTER_PASSWORD") or secrets.token_urlsafe(24)
 if not DESKTOP and not os.environ.get("CLIPHUNTER_PASSWORD"):
-    print(f"ClipHunter login: {AUTH_USER} / {AUTH_PASSWORD}", flush=True)
+    print(f"ClipsHunter login: {AUTH_USER} / {AUTH_PASSWORD}", flush=True)
 
 
 @app.middleware("http")
@@ -65,7 +65,7 @@ async def authenticate(request, call_next):
         return JSONResponse({"detail": "Acceso no permitido"}, status_code=403)
     if not valid:
         return JSONResponse({"detail": "Autenticación requerida"}, status_code=401,
-                            headers={"WWW-Authenticate": 'Basic realm="ClipHunter", charset="UTF-8"', "Cache-Control": "no-store"})
+                            headers={"WWW-Authenticate": 'Basic realm="ClipsHunter", charset="UTF-8"', "Cache-Control": "no-store"})
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin = request.headers.get("Origin")
         if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
@@ -348,7 +348,7 @@ MEDIA_SHUTDOWN_LOCK = threading.Lock()
 def start_media(cmd, **kw):
     with MEDIA_LOCK:
         if MEDIA_CLOSING:
-            raise HTTPException(503, "ClipHunter se está cerrando")
+            raise HTTPException(503, "ClipsHunter se está cerrando")
         if os.name == "nt" and DESKTOP:
             kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
         child = subprocess.Popen(cmd, **kw)

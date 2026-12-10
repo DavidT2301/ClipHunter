@@ -1,4 +1,4 @@
-name: ClipHunter Windows desktop
+name: ClipsHunter Windows desktop
 on:
   workflow_dispatch:
   push:
@@ -22,7 +22,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             gh run download 48477293442 --name ClipHunter-Desktop-Setup-x64 --dir legacy --repo "${{ github.repository }}"
             if ($LASTEXITCODE -ne 0) { throw "Previous installer unavailable" }
-            gh release create v0.5.0 legacy/ClipHunter-Desktop-Setup-x64.exe --target 326417054e9ce92b0bd0d23476cc405997302c83 --title "ClipHunter 0.5.0" --notes "Beta sin firma digital; Windows puede bloquearla." --repo "${{ github.repository }}" --prerelease
+            gh release create v0.5.0 legacy/ClipHunter-Desktop-Setup-x64.exe --target 326417054e9ce92b0bd0d23476cc405997302c83 --title "ClipsHunter 0.5.0" --notes "Beta sin firma digital; Windows puede bloquearla." --repo "${{ github.repository }}" --prerelease
             if ($LASTEXITCODE -ne 0) { throw "Previous release failed" }
           }
       - uses: actions/checkout@v5
@@ -119,5 +119,5 @@ jobs:
             Write-Host "Incremental patch: $($patch.Length) bytes vs full: $($full.Length) bytes"
           }
           $assets = @(Get-ChildItem release -File | ForEach-Object { $_.FullName })
-          gh release create $tag @assets --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Smart Clips: detección local de momentos destacados por audio y cambios de escena, previsualización y creación de clips. Actualizaciones incrementales para versiones compatibles. Actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
+          gh release create $tag @assets --target "${{ github.sha }}" --title "ClipsHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Smart Clips: detección local de momentos destacados por audio y cambios de escena, previsualización y creación de clips. Actualizaciones incrementales para versiones compatibles. Actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

@@ -1,4 +1,4 @@
-"""Optional YouTube upload; no credentials are stored by ClipHunter."""
+"""Optional YouTube upload; no credentials are stored by ClipsHunter."""
 import json
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler

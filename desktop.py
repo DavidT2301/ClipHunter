@@ -94,10 +94,10 @@ def main():
         deadline = time.monotonic() + 15
         while not server.started:
             if not thread.is_alive() or time.monotonic() > deadline:
-                raise RuntimeError("No se pudo iniciar ClipHunter.")
+                raise RuntimeError("No se pudo iniciar ClipsHunter.")
             time.sleep(.05)
         webview.settings["ALLOW_DOWNLOADS"] = True
-        window = webview.create_window("ClipHunter", f"http://127.0.0.1:{port}/desktop-login?token={token}",
+        window = webview.create_window("ClipsHunter", f"http://127.0.0.1:{port}/desktop-login?token={token}",
                               width=1280, height=850, min_size=(850, 600))
         closing_edits = {}
         closing = CloseCoordinator(window, closing_edits)
@@ -127,6 +127,6 @@ if __name__ == "__main__":
     except Exception as exc:
         if os.name == "nt":
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, str(exc), "ClipHunter — Error", 0x10)
+            ctypes.windll.user32.MessageBoxW(None, str(exc), "ClipsHunter — Error", 0x10)
         else:
             raise

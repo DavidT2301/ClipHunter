@@ -1,6 +1,6 @@
-# ClipHunter desktop release and update process
+# ClipsHunter desktop release and update process
 
-Version 0.6.0 adds an opt-in update check. The app queries the latest non-prerelease GitHub release, requires a strictly newer numeric version and the fixed installer asset name, bounds download size, checks GitHub's SHA-256 asset digest and Windows Authenticode validity, then pins the signer certificate to the certificate of the currently installed ClipHunter executable. No update runs from an unsigned bootstrap build. Certificate renewal changing the certificate fingerprint requires a new manually installed trusted bootstrap version.
+Version 0.6.0 adds an opt-in update check. The app queries the latest non-prerelease GitHub release, requires a strictly newer numeric version and the fixed installer asset name, bounds download size, checks GitHub's SHA-256 asset digest and Windows Authenticode validity, then pins the signer certificate to the certificate of the currently installed ClipsHunter executable. No update runs from an unsigned bootstrap build. Certificate renewal changing the certificate fingerprint requires a new manually installed trusted bootstrap version.
 
 ## Trusted signing (pending publisher identity validation)
 
@@ -16,11 +16,11 @@ Update discovery retries transient network failures, distinguishes HTTP/network/
 
 ## 0.6.2
 
-Opt-in integrated download with byte progress and SHA-256 validation. Unsigned installers may be downloaded and revealed in Explorer, but are never executed by ClipHunter; Windows retains control. Signed matching-publisher updates can still be scheduled for installation on close.
+Opt-in integrated download with byte progress and SHA-256 validation. Unsigned installers may be downloaded and revealed in Explorer, but are never executed by ClipsHunter; Windows retains control. Signed matching-publisher updates can still be scheduled for installation on close.
 
 ## 0.6.3
 
-Track media subprocesses started by ClipHunter and terminate them on desktop shutdown, including capture, probing and export; reject new media processes once shutdown begins. No unrelated system FFmpeg processes are terminated.
+Track media subprocesses started by ClipsHunter and terminate them on desktop shutdown, including capture, probing and export; reject new media processes once shutdown begins. No unrelated system FFmpeg processes are terminated.
 
 ## 0.6.4
 

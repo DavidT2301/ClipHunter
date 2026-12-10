@@ -26,7 +26,7 @@ def version_tuple(value):
     return tuple(map(int, match.groups()))
 
 def release_info():
-    req = Request(RELEASE_API, headers={"User-Agent": "ClipHunter-Updater", "Accept": "application/vnd.github+json"})
+    req = Request(RELEASE_API, headers={"User-Agent": "ClipsHunter-Updater", "Accept": "application/vnd.github+json"})
     for attempt in range(3):
         try:
             with urlopen(req, timeout=10) as response:
@@ -108,7 +108,7 @@ def download_integrity(release, directory, progress=lambda n, total: None):
     try:
         digest = hashlib.sha256()
         total = 0
-        req = Request(release["url"], headers={"User-Agent": "ClipHunter-Updater"})
+        req = Request(release["url"], headers={"User-Agent": "ClipsHunter-Updater"})
         with os.fdopen(fd, "wb") as output, urlopen(req, timeout=30) as source:
             while chunk := source.read(1024*1024):
                 total += len(chunk)

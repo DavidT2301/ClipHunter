@@ -162,3 +162,7 @@ ha probado contra una cuenta real. TikTok e Instagram siguen pendientes
 de configuración de aplicaciones, permisos y revisión de sus APIs.
 
 Documentación: https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
+
+## Instalador beta para Windows
+
+Consulta [installer/README.md](installer/README.md). Descarga y extrae el repositorio, ejecuta `installer/instalar.cmd` y confirma la instalación de dependencias. Requiere Python 3.10+ y FFmpeg/FFprobe preinstalados. No es un .exe ni se ha probado en Windows real; las pruebas de lógica usan comandos simulados.

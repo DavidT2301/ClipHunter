@@ -132,3 +132,16 @@ El editor muestra el estado de espera y un porcentaje calculado con el
 tiempo de salida informado por FFmpeg. El 100% aparece únicamente al
 recibir una respuesta de exportación exitosa. No es una estimación del
 tiempo restante; el ritmo puede variar según los efectos.
+
+## Aceleración de codificación por hardware (opcional)
+
+Por defecto se usa CPU. Si FFmpeg y los controladores de tu equipo
+admiten codificación H.264 por hardware, configura antes de iniciar:
+
+    set CLIPHUNTER_ENCODER=nvenc
+
+En Windows CMD, usa `nvenc` para NVIDIA, `qsv` para Intel Quick Sync o
+`amf` para AMD. En Linux/macOS usa `export CLIPHUNTER_ENCODER=nvenc`
+si corresponde. Si el codificador falla, se intenta CPU dentro del
+mismo presupuesto de tiempo. Los filtros y composición siguen en CPU.
+La disponibilidad efectiva depende del hardware, FFmpeg y controladores.

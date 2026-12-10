@@ -1,7 +1,7 @@
 [Setup]
 AppId=ClipHunterDesktop
 AppName=ClipHunter
-AppVersion=0.2.0-beta
+AppVersion=0.3.0-beta
 DefaultDirName={localappdata}\Programs\ClipHunter
 DefaultGroupName=ClipHunter
 PrivilegesRequired=lowest

@@ -18,6 +18,8 @@ def collect():
             lines.extend([f"\n=== {path.name} ===", path.read_text(encoding="utf-8", errors="replace")])
         else:
             raise RuntimeError(f"Required notice missing: {path}")
+    for path in sorted(Path("static/native-licenses").glob("*.txt")):
+        lines.extend([f"\n=== {path.name} ===", path.read_text(encoding="utf-8-sig", errors="replace")])
     Path("static/third-party-notices.txt").write_text("\n".join(lines), encoding="utf-8")
 
 if __name__ == "__main__":

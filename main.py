@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 BASE = Path(__file__).parent
 DATA = BASE / "data"
@@ -130,8 +130,8 @@ class LoadReq(BaseModel):
 
 
 class ClipReq(BaseModel):
-    back: float = 30        # segundos hacia atrás
-    end_offset: float = 0   # cuántos segundos detrás del vivo termina el clip
+    back: float = Field(default=30, gt=0, le=BUFFER_SECONDS, allow_inf_nan=False)        # segundos hacia atrás
+    end_offset: float = Field(default=0, ge=0, le=BUFFER_SECONDS, allow_inf_nan=False)   # cuántos segundos detrás del vivo termina el clip
 
 
 class Crop(BaseModel):
@@ -178,8 +178,8 @@ class AudioItem(BaseModel):
 
 class ExportReq(BaseModel):
     clip_id: str
-    start: float = 0
-    end: Optional[float] = None
+    start: float = Field(default=0, ge=0, allow_inf_nan=False)
+    end: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     layout: str = "A"       # A = 16:9 con bordes difuminados, B = doble recorte, C = 9:16 recortado
     crop_x: float = 0.5     # diseño C
     ratio: float = 0.5      # diseño B: alto del recuadro de arriba (0.35..0.65)
@@ -228,6 +228,8 @@ def make_clip(r: ClipReq):
     segs = read_segments()
     if not segs:
         raise HTTPException(400, "Todavía no hay buffer. Carga un link primero.")
+    if r.end_offset >= sum(d for _, d in segs):
+        raise HTTPException(400, "El momento solicitado ya no está en el buffer.")
     end, acc = len(segs), 0.0
     while end > 1 and acc + segs[end - 1][1] <= r.end_offset:
         acc += segs[end - 1][1]
@@ -391,15 +393,35 @@ def delete_asset(aid: str):
     return {"ok": True}
 
 
+# One active render and at most three waiting requests.
+export_slots = threading.BoundedSemaphore(4)
+export_worker = threading.Lock()
+EXPORT_TIMEOUT = 600
+
+
 @app.post("/api/export")
 def export(r: ExportReq):
+    if not export_slots.acquire(blocking=False):
+        raise HTTPException(429, "Cola de exportación llena. Inténtalo más tarde.")
+    try:
+        if not export_worker.acquire(timeout=60):
+            raise HTTPException(503, "La cola está ocupada. Inténtalo más tarde.")
+        try:
+            return render_export(r)
+        finally:
+            export_worker.release()
+    finally:
+        export_slots.release()
+
+
+def render_export(r: ExportReq):
     valid_id(r.clip_id)
     src = CLIPS / f"clip_{r.clip_id}.mp4"
     if not src.exists():
         raise HTTPException(404, "Clip no encontrado")
     clip_dur = probe_duration(src)
-    start = clamp(r.start, 0, clip_dur)
-    end = min(r.end, clip_dur) if r.end else clip_dur
+    start = r.start
+    end = min(r.end, clip_dur) if r.end is not None else clip_dur
     dur = end - start
     if dur < 0.2:
         raise HTTPException(400, "El fin debe ser mayor que el inicio.")
@@ -493,17 +515,22 @@ def export(r: ExportReq):
                        f"x='max(0,min(W-text_w,W*{x}-text_w/2))':y='max(0,min(H-text_h,H*{y}-text_h/2))':"
                        f"enable='between(t,{a:.2f},{b:.2f})'")
         fc = (base + f";[{cur}]" + (",".join(dts) if dts else "null") + ",format=yuv420p[v];" + ";".join(af))
-        out = CLIPS / f"export_{r.clip_id}_{int(time.time())}.mp4"
+        out = CLIPS / f"export_{r.clip_id}_{uuid.uuid4().hex}.mp4"
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", str(start), "-to", str(end),
                "-i", str(src.resolve())] + extra + [
                "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.2f}",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
+               "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
                "-movflags", "+faststart", str(out.resolve())]
-        res = run(cmd, cwd=str(work))
+        try:
+            res = run(cmd, cwd=str(work), timeout=EXPORT_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            out.unlink(missing_ok=True)
+            raise HTTPException(504, "La exportación superó los 10 minutos.")
     finally:
         for f in tmp:
             f.unlink(missing_ok=True)
     if res.returncode:
+        out.unlink(missing_ok=True)
         (DATA / "export_error.log").write_text(res.stderr, encoding="utf-8")
         raise HTTPException(500, "Error al exportar: " + res.stderr[-300:])
     return {"url": f"/files/{out.name}", "duration": probe_duration(out)}

@@ -12,7 +12,7 @@ import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 REPO = "DavidT2301/ClipHunter"
 RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASE_PAGE = f"https://github.com/{REPO}/releases"

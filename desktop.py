@@ -62,7 +62,7 @@ def main():
         webview.start(gui="edgechromium", private_mode=True)
     finally:
         server.should_exit = True
-        backend.stop_buffer()
+        backend.shutdown_media()
         thread.join(7)
         sock.close()
     # After the server drains, commit the newest in-memory snapshots.

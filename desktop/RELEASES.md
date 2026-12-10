@@ -17,3 +17,7 @@ Update discovery retries transient network failures, distinguishes HTTP/network/
 ## 0.6.2
 
 Opt-in integrated download with byte progress and SHA-256 validation. Unsigned installers may be downloaded and revealed in Explorer, but are never executed by ClipHunter; Windows retains control. Signed matching-publisher updates can still be scheduled for installation on close.
+
+## 0.6.3
+
+Track media subprocesses started by ClipHunter and terminate them on desktop shutdown, including capture, probing and export; reject new media processes once shutdown begins. No unrelated system FFmpeg processes are terminated.

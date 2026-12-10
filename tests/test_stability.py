@@ -26,3 +26,19 @@ class StabilityTests(unittest.TestCase):
                 main.store_edit("abcdef12",main.Snapshot(snapshot='{"texts":[{"text":"hola"}]}'))
                 with main.db() as conn:
                     self.assertEqual(conn.execute("SELECT snapshot FROM edits").fetchone()[0],'{"texts":[{"text":"hola"}]}')
+
+    def test_shutdown_stops_owned_process_and_prevents_new_process(self):
+        import sys
+        from fastapi import HTTPException
+        with patch.object(main, "MEDIA_PROCESSES", set()), patch.object(main, "MEDIA_CLOSING", False), patch.object(main, "proc", None):
+            child = main.start_media([sys.executable, "-c", "import time; time.sleep(60)"])
+            try:
+                main.shutdown_media()
+                self.assertIsNotNone(child.poll())
+                self.assertFalse(main.MEDIA_PROCESSES)
+                with self.assertRaises(HTTPException):
+                    main.start_media([sys.executable, "-c", "pass"])
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()

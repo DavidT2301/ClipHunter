@@ -79,7 +79,7 @@ async def authenticate(request, call_next):
     return response
 
 proc: Optional[subprocess.Popen] = None
-lock = threading.Lock()
+lock = threading.RLock()
 
 
 @app.middleware("http")
@@ -333,10 +333,66 @@ def update_folder():
     return {"ready": True}
 
 # ---------- utilidades ----------
+MEDIA_LOCK = threading.RLock()
+MEDIA_PROCESSES = set()
+MEDIA_CLOSING = False
+MEDIA_SHUTDOWN_LOCK = threading.Lock()
+
+def start_media(cmd, **kw):
+    with MEDIA_LOCK:
+        if MEDIA_CLOSING:
+            raise HTTPException(503, "ClipHunter se está cerrando")
+        if os.name == "nt" and DESKTOP:
+            kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
+        child = subprocess.Popen(cmd, **kw)
+        MEDIA_PROCESSES.add(child)
+        return child
+
+def forget_media(child):
+    with MEDIA_LOCK:
+        if child.poll() is not None:
+            MEDIA_PROCESSES.discard(child)
+
+def terminate_media(child):
+    if child.poll() is None:
+        try:
+            child.terminate()
+            child.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=3)
+        except ProcessLookupError:
+            pass
+    forget_media(child)
+
+def shutdown_media():
+    global MEDIA_CLOSING
+    with MEDIA_SHUTDOWN_LOCK:
+        with MEDIA_LOCK:
+            MEDIA_CLOSING = True
+            children = list(MEDIA_PROCESSES)
+        for child in children:
+            try:
+                terminate_media(child)
+            except (OSError, subprocess.TimeoutExpired):
+                import logging
+                logging.getLogger(__name__).exception("Could not stop owned media process")
+        stop_buffer()
+
 def run(cmd, **kw):
-    if os.name == "nt" and DESKTOP:
-        kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
-    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
+    timeout = kw.pop("timeout", None)
+    child = start_media(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        text=True, encoding="utf-8", errors="replace", **kw)
+    try:
+        try:
+            stdout, stderr = child.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.communicate()
+            raise
+        return subprocess.CompletedProcess(cmd, child.returncode, stdout, stderr)
+    finally:
+        forget_media(child)
 
 
 def resolve_source(url: str):
@@ -392,14 +448,10 @@ def _probe_cached(path: str, size: int, mtime: int) -> float:
 
 def stop_buffer():
     global proc
-    if proc and proc.poll() is None:
-        proc.terminate()
-        try:
-            proc.wait(5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(5)
-    proc = None
+    with lock:
+        if proc:
+            terminate_media(proc)
+        proc = None
 
 
 def valid_id(cid: str):
@@ -495,7 +547,7 @@ def load(req: LoadReq):
                 "-hls_flags", "delete_segments",
                 "-hls_segment_filename", str(BUF / "seg_%06d.ts"), str(BUF / "index.m3u8")]
         with open(DATA / "ffmpeg.log", "wb") as log:
-            proc = subprocess.Popen(cmd, stderr=log, creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" and DESKTOP else 0)
+            proc = start_media(cmd, stderr=log, stdin=subprocess.DEVNULL)
     return {"ok": True}
 
 
@@ -933,7 +985,10 @@ def publish_youtube(r: PublishReq):
 
 @app.on_event("shutdown")
 def _shutdown():
-    stop_buffer()
+    if DESKTOP:
+        shutdown_media()
+    else:
+        stop_buffer()
 
 
 @app.get("/api/preferences/onboarding")

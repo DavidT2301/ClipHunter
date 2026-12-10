@@ -251,7 +251,7 @@ def check_update():
     try:
         release = updater.release_info()
         return {"current": updater.VERSION, "available": release["version"] if release else None,
-                "incremental": bool(release and release.get("incremental")), "size": release["size"] if release else 0, "trusted": bool(updater.current_signer()), "release_url": updater.RELEASE_PAGE}
+                "notes": release.get("notes", "") if release else "", "incremental": bool(release and release.get("incremental")), "size": release["size"] if release else 0, "trusted": bool(updater.current_signer()), "release_url": updater.RELEASE_PAGE}
     except Exception as exc:
         import logging
         logging.getLogger(__name__).warning("Update check failed", exc_info=True)
@@ -281,19 +281,26 @@ def prepare_update():
     with UPDATE_LOCK:
         if UPDATE_STATE["state"] in ("downloading", "ready"):
             return dict(UPDATE_STATE)
-        UPDATE_STATE.update(state="downloading", received=0, total=0)
+        UPDATE_STATE.clear()
+        UPDATE_STATE.update(state="downloading", received=0, total=0, speed=0, eta=None)
     threading.Thread(target=update_worker, daemon=True).start()
     return {"state": "downloading"}
 
 def update_worker():
     global UPDATE_FILE
+    started = time.monotonic()
     def progress(received, total):
+        elapsed = time.monotonic() - started
+        speed = received / elapsed if elapsed > 0 and received else 0
         with UPDATE_LOCK:
-            UPDATE_STATE.update(received=received, total=total)
+            UPDATE_STATE.update(received=received, total=total, speed=round(speed),
+                                eta=round((total-received)/speed) if speed else None)
     try:
         release = updater.release_info()
         if not release:
             raise ValueError("No hay actualizaciones")
+        updater.cleanup_old_downloads(DATA / "updates")
+        started = time.monotonic()
         progress(0, release["size"])
         path = updater.download_integrity(release, DATA / "updates", progress)
         trusted = updater.current_signer()

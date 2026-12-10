@@ -12,7 +12,7 @@ import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-VERSION = "0.6.4"
+VERSION = "0.6.5"
 REPO = "DavidT2301/ClipHunter"
 RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASE_PAGE = f"https://github.com/{REPO}/releases"
@@ -58,7 +58,7 @@ def release_info():
         size = asset.get("size", 0)
         if asset.get("browser_download_url") != expected or not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest) or type(size) is not int or not 0 < size <= MAX_BYTES:
             raise ValueError("Metadatos de actualización inválidos")
-        return {"version": tag.lstrip("v"), "url": expected, "sha256": digest[7:], "size": size, "incremental": selected == patch}
+        return {"version": tag.lstrip("v"), "url": expected, "sha256": digest[7:], "size": size, "incremental": selected == patch, "notes": str(release.get("body") or "")[:4000]}
     return None
 
 def signer(path):
@@ -85,6 +85,19 @@ def current_signer():
     except (OSError, subprocess.SubprocessError, KeyError):
         logging.getLogger(__name__).warning("Authenticode verification unavailable", exc_info=True)
         return None
+
+def cleanup_old_downloads(directory, now=None):
+    """Only remove our own stale temporary installers, never user projects."""
+    cutoff = (time.time() if now is None else now) - 7 * 86400
+    for path in Path(directory).glob("update-*.exe"):
+        try:
+            if (re.fullmatch(r"update-[a-z0-9_]{8}\.exe", path.name)
+                    and not path.is_symlink() and path.is_file()
+                    and path.stat().st_mtime < cutoff):
+                path.unlink()
+        except OSError:
+            logging.getLogger(__name__).warning("Could not clean stale update", exc_info=True)
+
 
 def download_integrity(release, directory, progress=lambda n, total: None):
     """Download only; integrity is not publisher authentication."""

@@ -25,3 +25,7 @@ Track media subprocesses started by ClipHunter and terminate them on desktop shu
 ## 0.6.4
 
 The release publishes a SHA-256 file manifest of the installed bundle. Subsequent builds can produce a version-specific Inno Setup patch containing only added or changed files, excluding unchanged media tools and runtime files. When the previous manifest is unavailable, files have been removed, or the user skips versions, the full installer remains an explicitly confirmed fallback. 0.6.4 is the bootstrap release. The patch is accepted only for its matching installed version. Signed matching-publisher patches can install silently and restart the app; unsigned beta patches still require manual execution. No update touches the separate user data directory. Windows installation and restart remain to be smoke-tested. The native close event no longer waits synchronously on WebView JavaScript; final snapshot collection times out after four seconds if the renderer is unresponsive.
+
+## 0.6.5
+
+The installed version is visible even offline, release notes are available in the desktop UI, and download progress reports percentage, bytes, average speed and estimated remaining time. Only updater-generated temporary installers older than seven days are cleaned before a new download. Release publication requires a smaller incremental patch specifically compatible with 0.6.4. Unsigned beta patches still require manual installation.

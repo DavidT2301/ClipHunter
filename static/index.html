@@ -80,9 +80,9 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>Editor de clips · Beta</small></div></div>
+  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.6.5</span></small></div></div>
   <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
-  <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
+  <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><button id="release-notes">Novedades</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
 <div class="statusbar" role="status"><span class="status-dot"></span><div id="msg" class="mute">Listo para empezar. Carga un vídeo o una transmisión.</div></div>
 <main>
@@ -183,6 +183,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
   </div>
 </main>
 <dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
+<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipHunter</h2><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
 <dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -748,13 +749,15 @@ $('tour-skip').onclick=closeTour;
 $('tour').addEventListener('cancel',e=>{e.preventDefault();closeTour()});
 function applyTheme(theme){document.documentElement.dataset.theme=theme;$('theme-toggle').textContent=theme==='dark'?'Modo claro':'Modo oscuro'}
 $('theme-toggle').onclick=async()=>{try{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';await api('/api/preferences/theme',{theme},'PUT');applyTheme(theme)}catch(e){say(e.message,1)}};
+$('release-notes').onclick=()=>$('release-dialog').showModal();
+$('release-close').onclick=()=>$('release-dialog').close();
 $('update-check').onclick=async()=>{
   const b=$('update-check');b.disabled=true;say('Buscando actualizaciones…');
   try{
     const x=await api('/api/updates');
     if(!x.available){say('ClipHunter '+x.current+' · No hay una versión nueva publicada.');return}
     const kind=x.incremental?'actualización incremental':'instalador completo (no existe un parche para tu versión)';
-    if(!window.confirm('Descargar '+kind+' de ClipHunter '+x.available+' ('+(x.size/1048576).toFixed(1)+' MB)? Windows verificará la firma del instalador.'))return;
+    if(!window.confirm('Descargar '+kind+' de ClipHunter '+x.available+' ('+(x.size/1048576).toFixed(1)+' MB)?'+(x.notes?'\n\n'+x.notes:'')+'\n\nWindows verificará la firma del instalador.'))return;
     saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}
     await api('/api/updates/prepare',{});
     for(;;){
@@ -769,14 +772,16 @@ $('update-check').onclick=async()=>{
         if(window.confirm('Abrir la carpeta del instalador? Guarda tus cambios y cierra ClipHunter antes de ejecutarlo.'))await api('/api/updates/folder',{});
         return;
       }
-      say(p.total?'Descargando actualización: '+Math.floor(p.received/p.total*100)+'%':'Preparando descarga…');
+      const pct=p.total?Math.floor(p.received/p.total*100):0;
+      b.textContent=p.total?'Descargando '+pct+'%':'Preparando…';$('update-progress').hidden=false;$('update-progress').value=pct;
+      say(p.total?'Descargando actualización: '+pct+'% · '+(p.received/1048576).toFixed(1)+' / '+(p.total/1048576).toFixed(1)+' MB'+(p.speed?' · '+(p.speed/1048576).toFixed(2)+' MB/s · '+Math.ceil(p.eta??0)+' s restantes':''):'Preparando descarga…');
       await new Promise(resolve=>setTimeout(resolve,600));
     }
-  }catch(e){say(e.message,1);if(window.confirm('¿Abrir las descargas oficiales?'))window.open('https://github.com/DavidT2301/ClipHunter/releases','_blank')}finally{b.disabled=false}
+  }catch(e){say(e.message,1);if(window.confirm('¿Abrir las descargas oficiales?'))window.open('https://github.com/DavidT2301/ClipHunter/releases','_blank')}finally{b.disabled=false;b.textContent='Actualizaciones';$('update-progress').hidden=true}
 };
 async function startWorkspace(){
   accountReady=true;
-  if(!$('update-check').hidden)api('/api/updates').then(x=>{if(x.available){$('update-check').textContent='Actualizar a '+x.available;say('Nueva versión disponible: '+x.available)}}).catch(()=>{});
+  if(!$('update-check').hidden)api('/api/updates').then(x=>{$('app-version').textContent='· v'+x.current;if(x.available){$('update-check').textContent='Actualizar a '+x.available;say('Nueva versión disponible: '+x.available)}}).catch(()=>{});
   const pref=await api('/api/preferences/theme');applyTheme(pref.theme);
   await Promise.all([refresh(),loadAssets()]);
   const p=await api('/api/preferences/onboarding');if(!p.completed)openTour();

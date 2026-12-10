@@ -67,3 +67,18 @@ class CloseTests(unittest.TestCase):
         self.assertTrue(destroyed.wait(2))
         self.assertEqual(snapshots, {"clip":"snapshot"})
         self.assertTrue(c.request())
+
+class CleanupTests(unittest.TestCase):
+    def test_cleanup_only_stale_generated_installers(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            names = ["update-abcdefgh.exe", "update-12345678.exe", "important.exe", "update-custom-name.exe"]
+            for name in names:
+                (root / name).touch()
+            now = 2_000_000_000
+            for name in (names[0], names[2], names[3]):
+                os.utime(root / name, (now-8*86400, now-8*86400))
+            os.utime(root / names[1], (now, now))
+            updater.cleanup_old_downloads(root, now=now)
+            self.assertEqual(sorted(p.name for p in root.iterdir()), sorted(names[1:]))

@@ -111,6 +111,12 @@ jobs:
         run: |
           $version = python -c "import updater; print(updater.VERSION)"
           $tag = "v$version"
+          if ($version -eq '0.6.5') {
+            $patch = Get-Item release/ClipHunter-Patch-0.6.4-x64.exe -ErrorAction Stop
+            $full = Get-Item release/ClipHunter-Desktop-Setup-x64.exe
+            if ($patch.Length -ge $full.Length) { throw 'Incremental patch is not smaller than full installer' }
+            Write-Host "Incremental patch: $($patch.Length) bytes vs full: $($full.Length) bytes"
+          }
           $assets = @(Get-ChildItem release -File | ForEach-Object { $_.FullName })
-          gh release create $tag @assets --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Descarga integrada disponible desde 0.6.2; actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
+          gh release create $tag @assets --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Actualizaciones incrementales para versiones compatibles; versión visible, progreso de descarga, novedades y limpieza de descargas antiguas en 0.6.5. Actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

@@ -48,7 +48,7 @@ Botón **Añadir texto**: fondo negro y letras blancas. Arrástralo sobre la vis
 - `data/`: buffer temporal, clips, exportaciones y archivos subidos
 
 ## Próximas fases
-Línea de tiempo multipista y subida directa a redes (Fase 3, partes 2 y 3).
+Subida directa a redes (Fase 3, partes 2 y 3).
 
 ## Aviso
 Clipear streams ajenos puede ir contra los términos de la plataforma o los derechos del streamer.
@@ -101,3 +101,19 @@ Requiere FFmpeg y FFprobe disponibles en PATH.
   al clip o recargar y elegirlo de nuevo. Usa el mismo navegador y dirección
   (localhost o 127.0.0.1); borrar sus datos elimina estos ajustes.
 - El atajo C no se activa al editar textos, formularios o usar modificadores.
+
+
+## Línea de tiempo multipista
+
+Selecciona un clip para mostrar la línea de tiempo debajo del reproductor.
+Cada capa de vídeo, imagen, texto y sonido tiene su propia pista. Usa el
+deslizador para navegar, arrastra las barras para desplazar los intervalos
+o selecciona una barra y ajusta los segundos con los campos numéricos.
+La música se representa durante el recorte y los efectos de sonido como
+marcadores de inicio. Los cambios se guardan con el proyecto y se utilizan
+en la exportación. No incluye aún formas de onda ni montaje de varios
+clips base en una misma secuencia.
+
+Prueba de lógica JavaScript (requiere Node.js):
+
+    node tests/test_timeline.js

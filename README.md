@@ -145,3 +145,20 @@ En Windows CMD, usa `nvenc` para NVIDIA, `qsv` para Intel Quick Sync o
 si corresponde. Si el codificador falla, se intenta CPU dentro del
 mismo presupuesto de tiempo. Los filtros y composición siguen en CPU.
 La disponibilidad efectiva depende del hardware, FFmpeg y controladores.
+
+## Subida privada a YouTube (integración experimental)
+
+Requiere un proyecto de Google Cloud con YouTube Data API habilitada y
+un token OAuth vigente con permiso youtube.upload. Configura el token
+localmente en la variable CLIPHUNTER_YOUTUBE_TOKEN antes de iniciar.
+No lo pegues en GitHub ni en el código. La obtención y renovación del
+token todavía se hacen fuera de ClipHunter.
+
+Después de exportar, aparecerá el formulario de subida si hay un token
+configurado. Escribe título y descripción y confirma el envío privado.
+La aplicación no publica automáticamente ni reintenta subidas ambiguas.
+Comprueba YouTube Studio si la respuesta falla. Esta integración no se
+ha probado contra una cuenta real. TikTok e Instagram siguen pendientes
+de configuración de aplicaciones, permisos y revisión de sus APIs.
+
+Documentación: https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol

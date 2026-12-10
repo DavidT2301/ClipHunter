@@ -54,42 +54,60 @@ label input{width:96px}
 .tl-ruler{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
 #tl-seek{width:100%}
 #tl-edit input{width:80px}
+:root{--bg:#f2f4fa;--panel:#fff;--line:#dce1ec;--text:#17213a;--mute:#5b6680;--accent:#6356df;--rec:#d94e66;--ok:#258364;--navy:#202b4d}
+body{background:radial-gradient(ellipse at top right,#e6e0ff 0,transparent 36%),var(--bg);font-size:14px}
+.topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:20px;background:#fff;padding:14px 28px;box-shadow:0 3px 16px #27314a0a;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px;white-space:nowrap}.brandmark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#8473ff,#5548ce);color:white;font-weight:900;letter-spacing:-1px;box-shadow:0 5px 13px #6756df40}.brand b{display:block;font-size:20px;margin:0;letter-spacing:-.9px}.brand small{display:block;font-size:9px;letter-spacing:2px;color:var(--mute);font-weight:700}
+nav{display:flex;gap:5px;padding:4px;border:1px solid var(--line);background:#f4f5fa;border-radius:12px}.nav-btn{border:0;background:transparent;color:var(--mute);font-weight:650;padding:9px 20px}.nav-btn.active{background:#fff;color:#5044c5;box-shadow:0 2px 8px #26314a13}.help-btn{background:transparent;border:0;color:var(--accent);font-weight:700}.statusbar{display:flex;align-items:center;gap:9px;padding:9px 28px;background:#f8f9fc;border-bottom:1px solid var(--line);min-height:40px}.status-dot{height:8px;width:8px;flex:none;background:#7463e7;border-radius:50%}#msg{margin:0;min-height:0;overflow-wrap:anywhere}
+main{display:block;max-width:1600px;padding:26px 28px;margin:auto}.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 24px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:2px;color:#695bd5}.pagehead h1{font-size:clamp(24px,3vw,38px);line-height:1.1;letter-spacing:-1.5px;margin:6px 0 8px}.pagehead p,.section-heading p{margin:0;color:var(--mute)}.pill{background:#e4e0ff;color:#5445c8;border-radius:999px;padding:8px 12px;font-weight:650;white-space:nowrap;font-size:12px}
+.capture-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:18px;align-items:start}section{margin:0;padding:18px;border-radius:18px;box-shadow:0 8px 25px #27314a08;background:#fff}.section-heading{display:flex;align-items:center;gap:11px;margin-bottom:15px}.section-heading h2{font-size:17px;margin:0 0 3px;letter-spacing:-.3px;font-weight:730}.section-heading p{font-size:12px}.step-number{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:#ece9ff;color:#5d4bd6;font-weight:800}.source-input{display:flex;gap:8px;margin-bottom:16px}.source-input input{background:#f7f8fc;padding:12px;border-radius:10px}
+button,input,select,textarea{color:var(--text);background:#fff;border:1px solid var(--line);border-radius:9px}button{font-weight:600;transition:background .12s,border-color .12s}button:hover{background:#f0edff;border-color:#b5ace9}button:disabled{opacity:.44;cursor:not-allowed}button.primary{background:#6356df;border-color:#6356df;color:white;box-shadow:0 4px 10px #6356df24}button.primary:hover{background:#5042be}button.rec{background:#d94e66;border-color:#d94e66}input[type=range]{accent-color:#6356df}
+.media-box{position:relative;border-radius:13px;overflow:hidden;background:#18223a}#player{background:#18223a;border-radius:13px}.media-empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:9px;background:radial-gradient(circle at 50% 40%,#3b4a78,#1c2847 70%);color:#fff;text-align:center;pointer-events:none;padding:12px}.media-empty small{color:#c2cee6}.play-icon{display:grid;place-items:center;background:#6777b34d;border:1px solid #94a5df59;border-radius:18px;width:54px;height:54px;font-size:24px}.capture-controls{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}.capture-controls .row{align-items:end}kbd{display:inline-block;background:#f0f0f7;border:1px solid #d7d9e6;border-radius:5px;padding:2px 7px;font:inherit;font-weight:700}#state{border-radius:999px;background:#f0f1f7;padding:6px 10px;white-space:nowrap}.library-card{min-height:300px}#clips{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.clip{background:#f8f9fc;padding:9px;border-radius:13px}.clip.sel{border-color:#7463e7;box-shadow:0 0 0 2px #7463e730}.clip .ed{background:#6356df;color:#fff;border-color:#6356df}.clip .del{color:#ae3854}.empty-library{grid-column:1/-1;display:grid;justify-items:center;text-align:center;gap:8px;padding:38px 16px;border:1px dashed #c6cbe0;border-radius:13px;background:#fafbff}.empty-library>span{font-size:36px;color:#8274e0}.empty-library p{color:var(--mute);margin:0;font-size:13px}
+.editor-empty{min-height:320px;display:grid;place-content:center;justify-items:center;text-align:center;padding:30px;border:1px dashed #bfc4dc;border-radius:20px;background:#fff}.editor-empty>span{font-size:45px;color:var(--accent)}.editor-empty h2{font-size:24px;margin:10px 0 0}.editor-empty p{color:var(--mute);margin:8px 0 20px}
+.editor-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:18px;align-items:start}.preview-card{grid-row:span 2}.preview-pair{display:grid;grid-template-columns:minmax(270px,1fr) minmax(0,1fr);gap:12px;align-items:start}.vertical-preview,.source-preview{background:#f4f5fb;border-radius:12px;padding:10px;min-width:0}.preview-label{display:block;color:var(--mute);font-size:10px;letter-spacing:1px;font-weight:750;margin-bottom:8px}.phone{border-color:#263655;border-width:3px;border-radius:13px;width:270px;max-width:100%}#src{margin:0}.source-preview p{font-size:12px}.history{display:flex;gap:5px;margin-left:auto}.history button{font-size:12px;padding:6px 9px}.tool-group{border:1px solid var(--line);border-radius:12px;margin:10px 0;background:#f8f9fd}.tool-group summary{cursor:pointer;list-style:none;display:flex; flex-direction:column;gap:3px;padding:12px 30px 12px 12px;position:relative}.tool-group summary::after{content:'+';position:absolute;right:12px;top:17px;color:var(--accent);font-weight:800}.tool-group[open] summary::after{content:'−'}.tool-group summary span{font-size:11px;color:var(--mute)}.tool-body{padding:0 12px 12px}.tool-body .row{justify-content:flex-start!important}.tool-body select{max-width:100%}.tool-body label{min-width:0}.txi{background:white}.export-card #export{width:100%}#timeline{padding:12px 0}.tl-lane{background:#e9ecf8}.tl-bar{color:white}.tl-bar.trim{background:#6356df}.tl-bar.text{background:#8152aa}.tl-bar.audio{background:#9a6733}.tl-bar.image{background:#326f64}
+#tour{max-width:min(850px,calc(100vw - 32px));width:850px;border:0;border-radius:22px;padding:0;box-shadow:0 24px 90px #161e3f50;color:var(--text);background:#fff}#tour::backdrop{background:#171f3bb0;backdrop-filter:blur(4px)}.tour-shell{display:grid;grid-template-columns:0.95fr 1fr;min-height:420px}.tour-visual{background:linear-gradient(145deg,#252e58,#5144b6 80%);color:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:20px;padding:28px;overflow:hidden}.tour-brand{font-size:10px;font-weight:800;letter-spacing:2px;color:#dbd7ff}.tour-art{display:grid;place-items:center;min-height:170px;position:relative}.tour-art .art-frame{width:100%;max-width:260px;padding:16px;border-radius:18px;background:#ffffff16;border:1px solid #ffffff30;box-shadow:0 18px 35px #18204455}.art-title{font-size:10px;color:#d7d3ff;letter-spacing:1px;margin-bottom:10px}.art-screen{height:105px;border-radius:10px;background:linear-gradient(135deg,#5386f1,#9264e4);display:grid;place-items:center;font-size:36px}.art-row{display:flex;gap:6px;margin-top:9px}.art-chip{flex:1;background:#fff2;color:#fff;padding:8px 5px;border-radius:7px;text-align:center;font-size:12px}.art-chip.hot{background:#ffb76c;color:#242644;font-weight:800}.tour-tag{font-weight:650;color:#d7d3ff;font-size:13px}.tour-copy{padding:30px;display:flex;flex-direction:column;gap:12px}.tour-top{display:flex;justify-content:space-between;align-items:center}.tour-copy h2{font-size:28px;line-height:1.12;letter-spacing:-.9px;margin:0}.tour-copy p{font-size:15px;line-height:1.6;color:var(--mute);margin:0}.tour-tip{background:#f1efff;border-radius:11px;padding:12px;color:#5445b7;font-size:13px;line-height:1.5}.tour-dots{display:flex;gap:6px;margin-top:auto}.tour-dots span{height:6px;width:17px;border-radius:4px;background:#d9d9e8}.tour-dots span.active{background:#6356df;width:28px}.tour-actions{display:flex;justify-content:space-between;margin-top:0}
+@media(max-width:1150px){.preview-pair{grid-template-columns:1fr}.vertical-preview{display:grid;justify-items:center}.history{flex-wrap:wrap;justify-content:end}.preview-card{grid-row:auto}.export-card{grid-column:1/-1}}
+@media(max-width:900px){main{padding:20px 18px}.topbar{padding:12px 18px;gap:10px}.nav-btn{padding:8px 12px}.capture-grid,.editor-grid{grid-template-columns:1fr}.preview-pair{grid-template-columns:minmax(270px,1fr) minmax(0,1fr)}.pagehead{align-items:start}.statusbar{padding-inline:18px}}
+@media(max-width:600px){.topbar{flex-wrap:wrap}.topbar nav{order:3;width:100%}.nav-btn{flex:1}.help-btn span{display:none}.pagehead{flex-direction:column}.source-input{flex-direction:column}.preview-pair{grid-template-columns:1fr}.tour-shell{grid-template-columns:1fr}.tour-visual{padding:18px;gap:10px}.tour-art{min-height:100px}.art-screen{height:60px}.tour-copy{padding:20px}.tour-copy h2{font-size:24px}.history{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <b>ClipHunter</b>
-  <input id="url" type="text" placeholder="Pega el link del stream o del video" aria-label="Link del stream">
-  <button id="load" class="primary">Cargar</button>
+<header class="topbar">
+  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>STUDIO / BETA</small></div></div>
+  <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">01 · Capturar</button><button id="nav-edit" class="nav-btn" aria-pressed="false">02 · Editar</button></nav>
+  <button id="help" class="help-btn">? <span>Guía rápida</span></button>
 </header>
+<div class="statusbar" role="status"><span class="status-dot"></span><div id="msg" class="mute">Listo para empezar. Carga un vídeo o una transmisión.</div></div>
 <main>
-  <div>
-    <section>
-      <video id="player" controls muted playsinline></video>
-      <div class="row">
-        <button id="rec" class="rec">Grabar</button>
-        <button id="b10">−10 s</button><button id="b30">−30 s</button><button id="b60">−60 s</button>
-        <input id="bn" type="number" min="3" value="20" style="width:70px" aria-label="Segundos personalizados"><button id="bc">−N s</button>
-        <button id="golive">Ir al vivo</button>
-        <span id="state" class="mute">Sin cargar</span>
-      </div>
-      <div id="msg" class="mute">Atajo: pulsa C para guardar los últimos 20 s.</div>
-    </section>
-    <section>
-      <h2>Clips guardados</h2>
-      <div id="clips"><span class="mute">Todavía no hay clips.</span></div>
-    </section>
+  <div id="capture-page" class="workspace">
+    <div class="pagehead"><div><span class="eyebrow">ESPACIO DE CAPTURA</span><h1>Convierte momentos en clips.</h1><p>Conecta una fuente, encuentra el momento y guárdalo en segundos.</p></div><span class="pill">● Buffer de hasta 10 min</span></div>
+    <div class="capture-grid">
+      <section class="source-card">
+        <div class="section-heading"><span class="step-number">1</span><div><h2>Conecta una fuente</h2><p>Pega el enlace de un directo o vídeo.</p></div></div>
+        <div class="source-input"><input id="url" type="text" placeholder="https://…" aria-label="Link del stream"><button id="load" class="primary">Conectar fuente →</button></div>
+        <div class="media-box"><video id="player" controls muted playsinline></video><div id="player-empty" class="media-empty"><span class="play-icon">▶</span><strong>Tu transmisión aparecerá aquí</strong><small>Conecta una fuente para iniciar el buffer.</small></div></div>
+        <div class="row player-actions"><button id="golive">↗ Ir al vivo</button><span id="state" class="mute">Sin cargar</span></div>
+        <div class="capture-controls"><div class="section-heading"><span class="step-number">2</span><div><h2>Captura el momento</h2><p>Guarda segundos anteriores o graba a tu ritmo.</p></div></div>
+          <div class="row"><button id="rec" class="rec">● Grabar</button><button id="b10">Últimos 10 s</button><button id="b30">Últimos 30 s</button><button id="b60">Últimos 60 s</button></div>
+          <div class="row"><label>Duración personalizada (s)<input id="bn" type="number" min="3" max="600" value="20"></label><button id="bc">Guardar clip</button><span class="mute">Atajo <kbd>C</kbd></span></div>
+        </div>
+      </section>
+      <section class="library-card"><div class="section-heading"><span class="step-number">3</span><div><h2>Biblioteca de clips</h2><p>Selecciona uno y pulsa Editar.</p></div></div><div id="clips"><div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div></div></section>
+    </div>
   </div>
-  <div>
-    <section>
-      <div class="row"><h2>Editor</h2><button id="undo" disabled>Deshacer</button><button id="redo" disabled>Rehacer</button></div>
-      <div class="phone" id="phone">
+  <div id="edit-page" class="workspace" hidden>
+    <div class="pagehead"><div><span class="eyebrow">ESTUDIO DE EDICIÓN</span><h1>Hazlo tuyo.</h1><p>Recorta, cambia el encuadre y añade capas a tu vídeo vertical.</p></div><button id="back-capture">← Ir a captura</button></div>
+    <div id="editor-empty" class="editor-empty"><span>✦</span><h2>Elige un clip para comenzar</h2><p>Captúralo desde una fuente o abre uno guardado en tu biblioteca.</p><button id="choose-clip" class="primary">Ir a la biblioteca</button></div>
+    <div id="editor-tools" class="editor-grid" hidden>
+      <section class="preview-card"><div class="section-heading"><span class="step-number">01</span><div><h2>Vista previa</h2><p>Comprueba el resultado vertical.</p></div><div class="history"><button id="undo" disabled>↶ Deshacer</button><button id="redo" disabled>↷ Rehacer</button></div></div>
+      <div class="preview-pair"><div class="vertical-preview"><span class="preview-label">9:16 · SALIDA</span>      <div class="phone" id="phone">
         <video id="bg" muted playsinline></video><video id="fg" muted playsinline></video>
         <div class="pane" id="pA"><video muted playsinline></video></div>
         <div class="pane" id="pB"><video muted playsinline></video></div>
         <div id="ovv"></div><div id="oi"></div><div id="ovl"></div>
       </div>
-      <video id="src" controls playsinline></video>
+</div><div class="source-preview"><span class="preview-label">VÍDEO ORIGINAL</span><video id="src" controls playsinline></video><p class="mute">Reproduce aquí para sincronizar la vista vertical.</p></div></div>
       <div id="timeline" hidden>
         <div class="row"><h2>Línea de tiempo</h2><span id="tl-time" class="mute"></span></div>
         <input id="tl-seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posición de reproducción">
@@ -103,7 +121,8 @@ label input{width:96px}
         </div>
         <p class="mute">Arrastra una capa para moverla. Selecciónala para ajustar sus tiempos. La música cubre el recorte; los sonidos se muestran como marcadores.</p>
       </div>
-      <div class="row" style="justify-content:center">
+</section>
+      <section class="inspector"><div class="section-heading"><span class="step-number">02</span><div><h2>Herramientas</h2><p>Personaliza cada aspecto del clip.</p></div></div><details class="tool-group" open><summary><strong>Encuadre y recorte</strong><span>Inicio, fin y formato</span></summary><div class="tool-body">      <div class="row" style="justify-content:center">
         <label>Inicio (s o m:ss)<input id="t0" value="0"></label>
         <label>Fin<input id="t1" value=""></label>
         <button id="set0">Inicio = aquí</button><button id="set1">Fin = aquí</button>
@@ -125,24 +144,25 @@ label input{width:96px}
           <label>Vertical<input id="by" type="range" min="0" max="100" value="50"></label>
           <label>Zoom<input id="bz" type="range" min="100" max="300" value="100"></label></div>
       </div>
-      <h2 style="margin-top:14px">Textos</h2>
+</div></details><details class="tool-group"><summary><strong>Textos</strong><span>Títulos y subtítulos manuales</span></summary><div class="tool-body">      
       <div id="txlist"></div>
       <button id="addtx">Añadir texto</button>
-      <h2 style="margin-top:14px">Video encima</h2>
+</div></details><details class="tool-group"><summary><strong>Vídeo superpuesto</strong><span>Añade una segunda toma</span></summary><div class="tool-body">      
       <div id="volist"></div>
       <div class="row"><button id="addvo">Subir video</button><select id="volib"></select></div>
       <input type="file" id="fvo" accept="video/*" hidden>
-      <h2 style="margin-top:14px">Imágenes y stickers</h2>
+</div></details><details class="tool-group"><summary><strong>Imágenes y stickers</strong><span>Capas gráficas</span></summary><div class="tool-body">      
       <div id="imlist"></div>
       <div class="row"><button id="addim">Subir imagen</button><select id="imlib"></select></div>
-      <h2 style="margin-top:14px">Audio</h2>
+</div></details><details class="tool-group"><summary><strong>Audio</strong><span>Música, efectos y volumen</span></summary><div class="tool-body">      
       <label>Volumen del audio original<input id="ov" type="range" min="0" max="150" value="100" style="width:100%"></label>
       <div id="mulist"></div>
       <div class="row"><button id="addmu">Subir música</button><select id="mulib"></select></div>
       <div id="sflist"></div>
       <div class="row"><button id="addsf">Subir sonido</button><select id="sflib"></select></div>
       <input type="file" id="fim" accept="image/*" hidden><input type="file" id="fmu" accept="audio/*" hidden><input type="file" id="fsf" accept="audio/*" hidden>
-      <div class="row" style="justify-content:center"><button id="export" class="primary">Exportar vertical</button></div>
+</div></details></section>
+      <section class="export-card"><div class="section-heading"><span class="step-number">03</span><div><h2>Exporta tu clip</h2><p>MP4 vertical · 1080 × 1920</p></div></div>      <div class="row" style="justify-content:center"><button id="export" class="primary">Exportar vertical</button></div>
       <div id="export-progress" hidden><progress id="export-meter" max="100" value="0" style="width:100%"></progress><span id="export-status" role="status" class="mute"></span></div>
       <div id="out"></div>
       <div id="publish-panel" hidden>
@@ -152,10 +172,11 @@ label input{width:96px}
         <label><span><input id="publish-confirm" type="checkbox" style="width:auto"> Confirmo enviar este vídeo a mi canal como privado.</span></label>
         <button id="publish-button">Subir vídeo privado</button>
         <span id="publish-status" role="status" class="mute"></span>
-      </div>
-    </section>
+      </div></section>
+    </div>
   </div>
 </main>
+<dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const player=$('player'), fg=$('fg'), bg=$('bg');
@@ -165,7 +186,7 @@ const say=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':'mute'};
 const api=async(p,body,method)=>{
   const r=await fetch(p,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(typeof j.detail==='string'?j.detail:'Error del servidor ('+r.status+'). Mira la ventana negra y pégame lo que diga.');
+  if(!r.ok) throw new Error(typeof j.detail==='string'?j.detail:'Error del servidor ('+r.status+'). Vuelve a intentarlo o revisa la guía.');
   return j;
 };
 const parseT=s=>{s=String(s).trim();if(!s)return null;const p=s.split(':').map(Number);if(p.some(isNaN))return null;return p.reduce((a,b)=>a*60+b,0)};
@@ -187,6 +208,8 @@ $('load').onclick=async()=>{
   }catch(e){say(e.message,1);$('state').textContent='Error'}
 };
 function startPlayer(){
+  if(typeof Hls === "undefined"){say("No se cargó el reproductor. Reinicia ClipHunter.",1);return;}
+  $('player-empty').hidden=true;
   if(hls) hls.destroy();
   hls=new Hls({liveSyncDurationCount:3,backBufferLength:600});
   hls.loadSource('/buffer/index.m3u8'); hls.attachMedia(player);
@@ -209,26 +232,26 @@ async function clip(back,endOffset){
 }
 [[10,'b10'],[30,'b30'],[60,'b60']].forEach(([n,id])=>$(id).onclick=()=>clip(n,lag()));
 $('bc').onclick=()=>clip(+$('bn').value||20,lag());
-document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.target.closest('input,textarea,select,[contenteditable],button'))clip(+$('bn').value||20,lag())});
+document.addEventListener('keydown',e=>{if(!$('tour').open&&$('edit-page').hidden&&e.key.toLowerCase()==='c'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.target.closest('input,textarea,select,[contenteditable],button'))clip(+$('bn').value||20,lag())});
 
 $('rec').onclick=()=>{
   if(recStart===null){
     recStart=Date.now(); $('rec').textContent='Detener · 0:00';
     recTimer=setInterval(()=>$('rec').textContent='Detener · '+fmt((Date.now()-recStart)/1000),500);
   }else{
-    clearInterval(recTimer);const secs=(Date.now()-recStart)/1000+1;recStart=null;$('rec').textContent='Grabar';
+    clearInterval(recTimer);const secs=(Date.now()-recStart)/1000+1;recStart=null;$('rec').textContent='● Grabar';
     clip(secs,lag());
   }
 };
 
 async function refresh(){
   const list=await api('/api/clips'); const box=$('clips'); box.innerHTML='';
-  if(!list.length) box.innerHTML='<span class="mute">Todavía no hay clips.</span>';
+  if(!list.length) box.innerHTML='<div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div>';
   list.forEach(c=>{
     const d=document.createElement('div'); d.className='clip'+(current&&current.id===c.id?' sel':''); d.dataset.id=c.id;
     d.innerHTML=`<video src="${c.url}" muted preload="metadata"></video><div class="row"><span class="mute">${fmt(c.duration)}</span><button class="ed">Editar</button><button class="del">Borrar</button></div>`;
     d.querySelector('.ed').onclick=()=>select(c.id,list);
-    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){historyByClip.delete(c.id);current=null;historyButtons();$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
+    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){historyByClip.delete(c.id);current=null;updateEditor();historyButtons();$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
     box.appendChild(d);
   });
   window._list=list;
@@ -276,7 +299,7 @@ function saveProject(){
 function select(id,list){
   const c=(list||window._list||[]).find(x=>x.id===id); if(!c) return;
   saveProject(); if(prev)prev.pause(); src.pause(); mirrors().forEach(m=>m.pause());
-  current=c; src.src=c.url; mirrors().forEach(m=>m.src=c.url);
+  current=c; updateEditor(); showWorkspace('edit'); src.src=c.url; mirrors().forEach(m=>m.src=c.url);
   texts=[]; imgs=[]; music=null; sounds=[]; vids=[]; selTx=selIm=selVo=-1;
   const defaults=['0',String(c.duration),'A','50','50','30','50','100','70','50','100','100'];
   controls.forEach((key,i)=>$(key).value=defaults[i]);
@@ -625,7 +648,54 @@ $('tl-apply').onclick=()=>{
 $('tl-seek').oninput=()=>{if(current)src.currentTime=+$('tl-seek').value};
 src.addEventListener('timeupdate',updateTimelineCursor);
 src.addEventListener('seeked',updateTimelineCursor);
-refresh(); loadAssets();
+function showWorkspace(which){
+  const capture=which==='capture';
+  $('capture-page').hidden=!capture;$('edit-page').hidden=capture;
+  for(const [id,active] of [['nav-capture',capture],['nav-edit',!capture]]){
+    $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));
+  }
+  window.scrollTo({top:0,behavior:'instant'});
+}
+function updateEditor(){
+  $('editor-empty').hidden=!!current;$('editor-tools').hidden=!current;
+}
+$('nav-capture').onclick=$('back-capture').onclick=$('choose-clip').onclick=()=>showWorkspace('capture');
+$('nav-edit').onclick=()=>{updateEditor();showWorkspace('edit')};
+$('url').addEventListener('keydown',e=>{if(e.key==='Enter')$('load').click()});
+const tourSteps=[
+  {title:'Bienvenido a ClipHunter',text:'Tu estudio para transformar los mejores momentos de un directo o vídeo en clips verticales. Empieza con la captura y continúa en el editor.',tip:'No necesitas otro programa para editar y exportar.',tag:'CAPTURA · EDITA · EXPORTA',symbol:'✦',chips:['Capturar','Editar','Exportar']},
+  {title:'Conecta tu primera fuente',text:'En Capturar, pega el enlace del directo o vídeo y pulsa Conectar fuente. Cuando aparezca la reproducción, ClipHunter guardará automáticamente un buffer de hasta diez minutos.',tip:'Espera a que el buffer tenga suficientes segundos antes de capturar.',tag:'01 / CONECTAR',symbol:'▶',chips:['URL','Conectar →','En vivo']},
+  {title:'Guarda el momento exacto',text:'¿Acaba de pasar algo divertido? Usa Últimos 10, 30 o 60 segundos. También puedes elegir una duración personalizada o pulsar Grabar y luego Detener.',tip:'Pulsa C en la pantalla de captura para guardar la duración personalizada.',tag:'02 / CAPTURAR',symbol:'●',chips:['10 s','30 s','60 s']},
+  {title:'Dale tu estilo al clip',text:'Abre un clip de tu biblioteca con Editar. Ajusta el inicio, fin y encuadre; añade textos, vídeos, imágenes o audio desde Herramientas. La línea de tiempo te permite organizar las capas.',tip:'Reproduce el vídeo original para sincronizar la vista previa vertical.',tag:'03 / EDITAR',symbol:'▯',chips:['Recorte','Texto','Audio']},
+  {title:'Exporta y comparte',text:'Cuando el resultado esté listo, pulsa Exportar vertical. Espera a que termine el render y descarga tu archivo MP4 de 1080 × 1920, listo para subirlo donde quieras.',tip:'Puedes volver a abrir esta guía desde la barra superior cuando quieras.',tag:'04 / EXPORTAR',symbol:'↗',chips:['1080 × 1920','MP4','Exportar']}
+];
+let tourIndex=0;
+function paintTour(){
+  const s=tourSteps[tourIndex];$('tour-title').textContent=s.title;$('tour-text').textContent=s.text;
+  $('tour-tip').textContent=s.tip;$('tour-tag').textContent=s.tag;$('tour-count').textContent='PASO '+(tourIndex+1)+' DE '+tourSteps.length;
+  $('tour-art').replaceChildren();
+  const frame=document.createElement('div');frame.className='art-frame';
+  const title=document.createElement('div');title.className='art-title';title.textContent='CLIPHUNTER / STUDIO';
+  const screen=document.createElement('div');screen.className='art-screen';screen.textContent=s.symbol;
+  const row=document.createElement('div');row.className='art-row';
+  s.chips.forEach((c,i)=>{const n=document.createElement('span');n.className='art-chip'+(i===1?' hot':'');n.textContent=c;row.append(n)});
+  frame.append(title,screen,row);$('tour-art').append(frame);
+  $('tour-dots').replaceChildren(...tourSteps.map((_,i)=>{const n=document.createElement('span');if(i===tourIndex)n.className='active';return n}));
+  $('tour-prev').disabled=tourIndex===0;$('tour-next').textContent=tourIndex===tourSteps.length-1?'Empezar a crear →':'Continuar →';
+}
+function openTour(){tourIndex=0;paintTour();if(!$('tour').open)$('tour').showModal();$('tour-next').focus()}
+function closeTour(){
+  $('tour').close();api('/api/preferences/onboarding',{},'POST').catch(()=>{});
+  $('help').focus();
+}
+$('help').onclick=openTour;
+$('tour-prev').onclick=()=>{if(tourIndex>0){tourIndex--;paintTour()}};
+$('tour-next').onclick=()=>{if(tourIndex===tourSteps.length-1)closeTour();else{tourIndex++;paintTour()}};
+$('tour-skip').onclick=closeTour;
+$('tour').addEventListener('cancel',e=>{e.preventDefault();closeTour()});
+api('/api/preferences/onboarding').then(p=>{if(!p.completed)openTour()}).catch(()=>openTour());
+
+refresh().catch(e=>say(e.message,1)); loadAssets().catch(e=>say(e.message,1));
 </script>
 </body>
 </html>

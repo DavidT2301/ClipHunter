@@ -125,3 +125,10 @@ por clip en la sesión actual. También puedes usar Ctrl+Z, Ctrl+Y o
 Ctrl+Mayús+Z (Cmd en macOS), fuera de los campos de edición. Los estados
 restaurados se guardan automáticamente; el historial de deshacer no
 persiste al cerrar o recargar la página.
+
+## Progreso de exportación
+
+El editor muestra el estado de espera y un porcentaje calculado con el
+tiempo de salida informado por FFmpeg. El 100% aparece únicamente al
+recibir una respuesta de exportación exitosa. No es una estimación del
+tiempo restante; el ritmo puede variar según los efectos.

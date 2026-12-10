@@ -671,6 +671,18 @@ def _shutdown():
     stop_buffer()
 
 
+@app.get("/api/preferences/onboarding")
+def onboarding_preference():
+    return {"completed": (DATA / "onboarding-v1.done").is_file()}
+
+
+@app.post("/api/preferences/onboarding")
+def complete_onboarding():
+    # A fixed filename in the authenticated user's local data directory.
+    (DATA / "onboarding-v1.done").touch()
+    return {"completed": True}
+
+
 @app.get("/")
 def index():
     if DESKTOP:

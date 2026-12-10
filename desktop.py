@@ -59,8 +59,6 @@ def store_data_directory(legacy):
     """Use the packaged application's LocalState and copy previous projects once."""
     import ctypes
     from ctypes import wintypes
-    import shutil
-    import sqlite3
     length = wintypes.UINT(0)
     get_family = ctypes.windll.kernel32.GetCurrentPackageFamilyName
     if get_family(ctypes.byref(length), None) != 122:
@@ -69,6 +67,14 @@ def store_data_directory(legacy):
     if get_family(ctypes.byref(length), family) != 0:
         raise RuntimeError("No se pudo identificar el paquete de Microsoft Store")
     target = Path(os.environ["LOCALAPPDATA"]) / "Packages" / family.value / "LocalState" / "data"
+    return migrate_workspace(legacy, target)
+
+
+def migrate_workspace(legacy, target):
+    """Copy legacy data once; close SQLite handles before Windows directory rename."""
+    import shutil
+    import sqlite3
+    from contextlib import closing
     if target.exists():
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -79,12 +85,20 @@ def store_data_directory(legacy):
             if (legacy / name).is_dir():
                 shutil.copytree(legacy / name, staging / name)
         if (legacy / "workspace.sqlite3").is_file():
-            with sqlite3.connect(str(legacy / "workspace.sqlite3"), timeout=10) as source:
-                with sqlite3.connect(str(staging / "workspace.sqlite3")) as dest:
+            with closing(sqlite3.connect(str(legacy / "workspace.sqlite3"), timeout=10)) as source:
+                with closing(sqlite3.connect(str(staging / "workspace.sqlite3"))) as dest:
                     source.backup(dest)
+                    dest.commit()
         if (legacy / "onboarding-v1.done").is_file():
             shutil.copy2(legacy / "onboarding-v1.done", staging / "onboarding-v1.done")
-        staging.rename(target)
+        for attempt in range(4):
+            try:
+                staging.rename(target)
+                break
+            except PermissionError:
+                if attempt == 3:
+                    raise
+                time.sleep(0.15 * (attempt + 1))
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
         raise

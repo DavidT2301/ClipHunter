@@ -87,3 +87,17 @@ Los archivos de trabajo se crean automáticamente en `data/` y no se suben a Git
     python -m unittest discover -s tests -v
 
 Requiere FFmpeg y FFprobe disponibles en PATH.
+
+## Mejoras de estabilidad y edición
+
+- Los clips deben solicitarse con una duración positiva de hasta 600 segundos.
+  Si el momento solicitado está fuera del buffer, la API rechaza la solicitud.
+- Los recortes deben tener inicio no negativo y fin positivo, posterior al inicio.
+- Cada exportación utiliza un nombre único, incluso dentro del mismo segundo.
+- Se admite una exportación activa y hasta tres en espera; la espera máxima es
+  de 60 segundos y el proceso FFmpeg tiene un límite de 10 minutos.
+- El editor guarda automáticamente por clip ajustes de recorte, diseño, capas
+  y audio en el almacenamiento local del navegador. Se restauran al volver
+  al clip o recargar y elegirlo de nuevo. Usa el mismo navegador y dirección
+  (localhost o 127.0.0.1); borrar sus datos elimina estos ajustes.
+- El atajo C no se activa al editar textos, formularios o usar modificadores.

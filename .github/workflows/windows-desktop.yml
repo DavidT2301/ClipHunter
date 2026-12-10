@@ -92,5 +92,5 @@ jobs:
           $version = python -c "import updater; print(updater.VERSION)"
           $tag = "v$version"
           $asset = "release/ClipHunter-Desktop-Setup-x64.exe"
-          gh release create $tag $asset --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Descarga manual; actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
+          gh release create $tag $asset --target "${{ github.sha }}" --title "ClipHunter $version" --notes "Windows x64. Instalador beta sin firma digital: Smart App Control puede bloquearlo. Descarga integrada disponible desde 0.6.2; actualizaciones automáticas solo con firma de confianza." --repo "${{ github.repository }}" --latest
           if ($LASTEXITCODE -ne 0) { throw "Release publication failed" }

@@ -753,11 +753,25 @@ $('update-check').onclick=async()=>{
   try{
     const x=await api('/api/updates');
     if(!x.available){say('ClipHunter '+x.current+' · No hay una versión nueva publicada.');return}
-    if(!x.trusted){say('Nueva versión '+x.available+'. Descarga manual disponible; instalación automática pendiente de firma.');if(window.confirm('Abrir las descargas oficiales de ClipHunter?'))window.open('https://github.com/DavidT2301/ClipHunter/releases','_blank');return}
-    if(!window.confirm('Descargar ClipHunter '+x.available+'? Guarda tus cambios.'))return;
-    saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}say('Descargando y verificando la actualización…');
-    await api('/api/updates/prepare',{});say('Actualización verificada. Cierra ClipHunter para abrir el instalador.');
-  }catch(e){say(e.message,1);if(window.confirm('No se pudo completar la comprobación. ¿Abrir las descargas oficiales?'))window.open('https://github.com/DavidT2301/ClipHunter/releases','_blank')}finally{b.disabled=false}
+    if(!window.confirm('Descargar ClipHunter '+x.available+'? El instalador puede no tener firma digital. Windows decidirá si permite ejecutarlo.'))return;
+    saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}
+    await api('/api/updates/prepare',{});
+    for(;;){
+      const p=await api('/api/updates/progress');
+      if(p.state==='error')throw Error('No se pudo descargar o verificar la actualización.');
+      if(p.state==='ready'){
+        if(p.signed && window.confirm('Instalador firmado y verificado. ¿Preparar la instalación al cerrar ClipHunter?')){
+          saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar.',1);return;}
+          await api('/api/updates/install',{});say('Actualización preparada. Cierra ClipHunter para instalarla.');return;
+        }
+        say('Descarga verificada (SHA-256). Cierra ClipHunter antes de instalar.');
+        if(window.confirm('Abrir la carpeta del instalador? Guarda tus cambios y cierra ClipHunter antes de ejecutarlo.'))await api('/api/updates/folder',{});
+        return;
+      }
+      say(p.total?'Descargando actualización: '+Math.floor(p.received/p.total*100)+'%':'Preparando descarga…');
+      await new Promise(resolve=>setTimeout(resolve,600));
+    }
+  }catch(e){say(e.message,1);if(window.confirm('¿Abrir las descargas oficiales?'))window.open('https://github.com/DavidT2301/ClipHunter/releases','_blank')}finally{b.disabled=false}
 };
 async function startWorkspace(){
   accountReady=true;

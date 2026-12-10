@@ -61,3 +61,17 @@ class UpdateTests(unittest.TestCase):
         import subprocess
         with patch.object(updater.sys, "frozen", True, create=True), patch("updater.signer", side_effect=subprocess.TimeoutExpired("powershell", 30)):
             self.assertIsNone(updater.current_signer())
+
+    def test_download_integrity_without_signature(self):
+        content = b"test installer"
+        release = {"url": "https://example.invalid", "size": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+        progress = []
+        with tempfile.TemporaryDirectory() as tmp, patch("updater.urlopen", side_effect=lambda *a, **kw: io.BytesIO(content)), patch("updater.signer") as signature:
+            path = updater.download_integrity(release, tmp, lambda n, total: progress.append((n,total)))
+            self.assertEqual(path.read_bytes(), content)
+            self.assertEqual(progress, [(len(content),len(content))])
+            signature.assert_not_called()
+            release["sha256"] = "0"*64
+            with self.assertRaises(ValueError):
+                updater.download_integrity(release, tmp)
+            self.assertEqual(list(Path(tmp).iterdir()), [path])

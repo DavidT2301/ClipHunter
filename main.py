@@ -264,24 +264,73 @@ def check_update():
             message = "No se pudo validar la información de la actualización."
         raise HTTPException(503, message) from exc
 
-@app.post("/api/updates/prepare")
-def prepare_update():
-    global UPDATE_PENDING
+UPDATE_STATE = {"state": "idle", "received": 0, "total": 0}
+UPDATE_FILE = None
+
+@app.get("/api/updates/progress")
+def update_progress():
     if not DESKTOP:
         raise HTTPException(404)
     with UPDATE_LOCK:
-        if UPDATE_PENDING:
-            return {"ready": True}
+        return dict(UPDATE_STATE)
+
+@app.post("/api/updates/prepare")
+def prepare_update():
+    if not DESKTOP:
+        raise HTTPException(404)
+    with UPDATE_LOCK:
+        if UPDATE_STATE["state"] in ("downloading", "ready"):
+            return dict(UPDATE_STATE)
+        UPDATE_STATE.update(state="downloading", received=0, total=0)
+    threading.Thread(target=update_worker, daemon=True).start()
+    return {"state": "downloading"}
+
+def update_worker():
+    global UPDATE_FILE
+    def progress(received, total):
+        with UPDATE_LOCK:
+            UPDATE_STATE.update(received=received, total=total)
+    try:
+        release = updater.release_info()
+        if not release:
+            raise ValueError("No hay actualizaciones")
+        progress(0, release["size"])
+        path = updater.download_integrity(release, DATA / "updates", progress)
+        trusted = updater.current_signer()
         try:
-            release = updater.release_info()
-            if release is None:
-                raise ValueError("No hay actualizaciones")
-            UPDATE_PENDING = updater.download_verified(release, DATA / "updates")
-            return {"ready": True}
-        except ValueError as exc:
-            raise HTTPException(400, str(exc))
-        except Exception:
-            raise HTTPException(503, "No se pudo verificar o descargar la actualización")
+            signed = bool(trusted and updater.signer(path) == trusted)
+        except (OSError, subprocess.SubprocessError, KeyError):
+            signed = False
+        with UPDATE_LOCK:
+            UPDATE_FILE = path
+            UPDATE_STATE.update(state="ready", version=release["version"], signed=signed)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).warning("Update download failed", exc_info=True)
+        with UPDATE_LOCK:
+            UPDATE_STATE.update(state="error")
+
+@app.post("/api/updates/install")
+def update_install():
+    global UPDATE_PENDING
+    if not DESKTOP or os.name != "nt":
+        raise HTTPException(404)
+    with UPDATE_LOCK:
+        if UPDATE_STATE["state"] != "ready" or not UPDATE_STATE.get("signed") or not UPDATE_FILE:
+            raise HTTPException(409, "Se requiere un instalador con firma de confianza")
+        UPDATE_PENDING = UPDATE_FILE
+    return {"ready": True}
+
+@app.post("/api/updates/folder")
+def update_folder():
+    if not DESKTOP or os.name != "nt":
+        raise HTTPException(404)
+    with UPDATE_LOCK:
+        if UPDATE_STATE["state"] != "ready" or not UPDATE_FILE or not UPDATE_FILE.is_file():
+            raise HTTPException(409, "No hay una descarga verificada")
+        # Open Explorer only; never launch an unsigned installer.
+        subprocess.Popen(["explorer.exe", "/select,", str(UPDATE_FILE)])
+    return {"ready": True}
 
 # ---------- utilidades ----------
 def run(cmd, **kw):

@@ -12,7 +12,7 @@ import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 REPO = "DavidT2301/ClipHunter"
 RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASE_PAGE = f"https://github.com/{REPO}/releases"
@@ -83,10 +83,8 @@ def current_signer():
         logging.getLogger(__name__).warning("Authenticode verification unavailable", exc_info=True)
         return None
 
-def download_verified(release, directory):
-    trusted = current_signer()
-    if not trusted:
-        raise ValueError("La instalación actual no tiene una firma de confianza. Instala primero una versión firmada.")
+def download_integrity(release, directory, progress=lambda n, total: None):
+    """Download only; integrity is not publisher authentication."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(prefix="update-", suffix=".exe", dir=directory)
@@ -102,8 +100,21 @@ def download_verified(release, directory):
                     raise ValueError("Tamaño incorrecto")
                 output.write(chunk)
                 digest.update(chunk)
+                progress(total, release["size"])
         if total != release["size"] or digest.hexdigest() != release["sha256"]:
             raise ValueError("La descarga no coincide con el SHA-256 publicado")
+        return path
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def download_verified(release, directory):
+    trusted = current_signer()
+    if not trusted:
+        raise ValueError("La instalación actual no tiene una firma de confianza.")
+    path = download_integrity(release, directory)
+    try:
         if signer(path) != trusted:
             raise ValueError("Firma inválida o publicador distinto")
         return path

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [desktop-windows-beta]
-    paths: [".github/workflows/windows-desktop.yml", "static/**", "desktop/**", "main.py"]
+    paths: [".github/workflows/windows-desktop.yml", "static/**", "desktop/**", "main.py", "desktop.py", "updater.py"]
 permissions:
   contents: read
 jobs:

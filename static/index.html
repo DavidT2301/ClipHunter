@@ -82,7 +82,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
 <header class="topbar">
   <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>Editor de clips · Beta</small></div></div>
   <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
-  <div class="header-actions"><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
+  <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
 <div class="statusbar" role="status"><span class="status-dot"></span><div id="msg" class="mute">Listo para empezar. Carga un vídeo o una transmisión.</div></div>
 <main>
@@ -720,8 +720,20 @@ $('tour-skip').onclick=closeTour;
 $('tour').addEventListener('cancel',e=>{e.preventDefault();closeTour()});
 function applyTheme(theme){document.documentElement.dataset.theme=theme;$('theme-toggle').textContent=theme==='dark'?'Modo claro':'Modo oscuro'}
 $('theme-toggle').onclick=async()=>{try{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';await api('/api/preferences/theme',{theme},'PUT');applyTheme(theme)}catch(e){say(e.message,1)}};
+$('update-check').onclick=async()=>{
+  const b=$('update-check');b.disabled=true;
+  try{
+    const x=await api('/api/updates');
+    if(!x.available){say('ClipHunter '+x.current+' · No hay una versión nueva publicada.');return}
+    if(!x.trusted){say('Nueva versión '+x.available+'. Primero debes instalar una edición firmada.');return}
+    if(!window.confirm('Descargar ClipHunter '+x.available+'? Guarda tus cambios.'))return;
+    saveProject();await pendingEdit;say('Descargando y verificando la actualización…');
+    await api('/api/updates/prepare',{});say('Actualización verificada. Cierra ClipHunter para abrir el instalador.');
+  }catch(e){say(e.message,1)}finally{b.disabled=false}
+};
 async function startWorkspace(){
   accountReady=true;
+  if(!$('update-check').hidden)api('/api/updates').then(x=>{if(x.available){$('update-check').textContent='Actualizar a '+x.available;say('Nueva versión disponible: '+x.available)}}).catch(()=>{});
   const pref=await api('/api/preferences/theme');applyTheme(pref.theme);
   await Promise.all([refresh(),loadAssets()]);
   const p=await api('/api/preferences/onboarding');if(!p.completed)openTour();
@@ -740,7 +752,7 @@ $('account-form').onsubmit=async e=>{
   finally{$('account-submit').disabled=false}
 };
 $('account-out').onclick=async()=>{try{saveProject();await pendingEdit;await api('/api/account/logout',{});location.reload()}catch(e){say(e.message,1)}};
-(async()=>{const a=await api('/api/account/status');registered=a.registered;if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
+(async()=>{const a=await api('/api/account/status');registered=a.registered;if(a.required)$('update-check').hidden=false;if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
 </script>
 </body>
 </html>

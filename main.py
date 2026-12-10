@@ -239,6 +239,41 @@ def set_theme(r: Theme):
         conn.execute("INSERT OR REPLACE INTO preferences VALUES ('theme',?)",(r.theme,))
     return {"theme":r.theme}
 
+# Updates are opt-in and restricted to the desktop application.
+import updater
+UPDATE_PENDING = None
+UPDATE_LOCK = threading.Lock()
+
+@app.get("/api/updates")
+def check_update():
+    if not DESKTOP:
+        raise HTTPException(404)
+    try:
+        release = updater.release_info()
+        return {"current": updater.VERSION, "available": release["version"] if release else None,
+                "trusted": bool(updater.current_signer())}
+    except Exception:
+        raise HTTPException(503, "No se pudo consultar las actualizaciones")
+
+@app.post("/api/updates/prepare")
+def prepare_update():
+    global UPDATE_PENDING
+    if not DESKTOP:
+        raise HTTPException(404)
+    with UPDATE_LOCK:
+        if UPDATE_PENDING:
+            return {"ready": True}
+        try:
+            release = updater.release_info()
+            if release is None:
+                raise ValueError("No hay actualizaciones")
+            UPDATE_PENDING = updater.download_verified(release, DATA / "updates")
+            return {"ready": True}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        except Exception:
+            raise HTTPException(503, "No se pudo verificar o descargar la actualización")
+
 # ---------- utilidades ----------
 def run(cmd, **kw):
     if os.name == "nt" and DESKTOP:

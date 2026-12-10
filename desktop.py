@@ -3,6 +3,7 @@ import os
 import secrets
 import socket
 import sys
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -46,6 +47,12 @@ def main():
         backend.stop_buffer()
         thread.join(7)
         sock.close()
+    if backend.UPDATE_PENDING:
+        # Re-check immediately before launching; normal installer UI, no silent installation.
+        if backend.updater.signer(backend.UPDATE_PENDING) != backend.updater.current_signer() or not backend.updater.current_signer():
+            raise RuntimeError("Firma de actualización inválida.")
+        subprocess.Popen([str(backend.UPDATE_PENDING), "/CLOSEAPPLICATIONS"], creationflags=0x08000000)
+
 
 if __name__ == "__main__":
     try:

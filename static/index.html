@@ -82,7 +82,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
 <header class="topbar">
   <div class="brand"><span class="brandmark">CH</span><div><b>ClipsHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.7.1</span></small></div></div>
   <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-smart" class="nav-btn" aria-pressed="false">Smart Clips</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
-  <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><a href="/legal" target="_blank" rel="noopener">Licencias</a><button id="release-notes">Novedades</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
+  <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><button id="legal-open">Licencias</button><button id="release-notes">Novedades</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
 <div class="statusbar" role="status"><span class="status-dot"></span><div id="msg" class="mute">Listo para empezar. Carga un vídeo o una transmisión.</div></div>
 <main>
@@ -192,6 +192,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
   </div>
 </main>
 <dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
+<dialog id="legal-dialog" class="account-dialog" aria-labelledby="legal-title" style="width:760px;max-width:94vw"><h2 id="legal-title">Licencias de terceros</h2><p>ClipsHunter integra componentes de terceros sujetos a sus propias licencias: FFmpeg y FFprobe, yt-dlp, Python, FastAPI, pywebview, hls.js y otras dependencias.</p><pre id="legal-notices" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto"></pre><button id="legal-close">Cerrar</button></dialog>
 <dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipsHunter</h2><p><b>0.7.1</b> · Avisos de terceros y trazabilidad de dependencias.</p><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
 <dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipsHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
 <script>
@@ -808,6 +809,17 @@ function applyTheme(theme){document.documentElement.dataset.theme=theme;$('theme
 $('theme-toggle').onclick=async()=>{try{const theme=document.documentElement.dataset.theme==='dark'?'light':'dark';await api('/api/preferences/theme',{theme},'PUT');applyTheme(theme)}catch(e){say(e.message,1)}};
 $('release-notes').onclick=()=>$('release-dialog').showModal();
 $('release-close').onclick=()=>$('release-dialog').close();
+$('legal-open').onclick=async()=>{
+  const notices=$('legal-notices');
+  notices.textContent='Cargando avisos de esta compilación…';
+  $('legal-dialog').showModal();
+  try{
+    const response=await fetch('/legal/notices',{credentials:'same-origin'});
+    if(!response.ok) throw new Error('Avisos no disponibles');
+    notices.textContent=await response.text();
+  }catch(e){notices.textContent='No se pudieron cargar los avisos de esta compilación. Cierra y vuelve a abrir Licencias para reintentar.'}
+};
+$('legal-close').onclick=()=>$('legal-dialog').close();
 $('update-check').onclick=async()=>{
   const b=$('update-check');b.disabled=true;say('Buscando actualizaciones…');
   try{

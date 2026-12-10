@@ -19,13 +19,42 @@ jobs:
         run: |
           python -m pip install -r desktop/store/requirements-lock.txt
           python -m pip check
+      - name: Restore verified media build
+        id: media-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            tools/ffmpeg.exe
+            tools/ffprobe.exe
+            tools/LICENSE
+            static/native-licenses/*.txt
+            vendor/ffmpeg-corresponding-source.tar.gz
+            vendor/media-manifest.json
+          key: media-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('desktop/store/build-media.ps1', 'desktop/store/media_archive.py') }}
+      - name: Build redistributable media tools
+        if: steps.media-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./desktop/store/build-media.ps1
+      - name: Verify media build integrity
+        run: python desktop/store/media_archive.py verify
+      - name: Save verified media build
+        if: steps.media-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            tools/ffmpeg.exe
+            tools/ffprobe.exe
+            tools/LICENSE
+            static/native-licenses/*.txt
+            vendor/ffmpeg-corresponding-source.tar.gz
+            vendor/media-manifest.json
+          key: ${{ steps.media-cache.outputs.cache-primary-key }}
       - name: Obtain redistributable runtime and media tools
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path vendor, tools | Out-Null
-          ./desktop/store/build-media.ps1
           npm pack hls.js@1.5.17 --ignore-scripts
-          tar -xf hls.js-1.5.17.tgz
+          python -c "import tarfile; tarfile.open('hls.js-1.5.17.tgz').extractall(filter='data')"
           Copy-Item package/dist/hls.min.js static/
           Copy-Item package/LICENSE static/hls-LICENSE.txt
           & tools/ffmpeg.exe -version

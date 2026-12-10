@@ -26,11 +26,9 @@ Get-ChildItem "$installed/share" -Directory | ForEach-Object {
 & "$vcpkg/vcpkg.exe" list | Out-File static/native-licenses/vcpkg-packages.txt -Encoding utf8
 Get-FileHash tools/ffmpeg.exe,tools/ffprobe.exe -Algorithm SHA256 | Format-List | Out-File static/native-licenses/binary-hashes.txt -Encoding utf8
 git -C $vcpkg archive --format=zip --output="$root/vendor/vcpkg-recipes.zip" HEAD
-Copy-Item desktop/store/build-media.ps1 vendor/
-# Retain the original downloads and patched source trees, not compiled object files.
-$sourceDirs = Get-ChildItem "$vcpkg/buildtrees" -Directory | ForEach-Object { Join-Path $_.FullName 'src' } | Where-Object { Test-Path $_ }
-if (!$sourceDirs -or !(Test-Path "$vcpkg/downloads")) { throw 'Missing source inputs' }
-$relative = @('vcpkg-recipes.zip','build-media.ps1','vcpkg/downloads') + @($sourceDirs | ForEach-Object { $_.Substring((Join-Path $root 'vendor').Length + 1).Replace('\','/') })
-& tar -czf "$root/vendor/ffmpeg-corresponding-source.tar.gz" -C "$root/vendor" @relative
-if (!(Test-Path vendor/ffmpeg-corresponding-source.tar.gz)) { throw 'Missing source archive' }
+Copy-Item desktop/store/build-media.ps1,desktop/store/media_archive.py vendor/
+# Retain original source downloads and patched source trees.
+python desktop/store/media_archive.py archive
 Get-FileHash vendor/ffmpeg-corresponding-source.tar.gz -Algorithm SHA256 | Format-List | Out-File static/native-licenses/source-hash.txt -Encoding utf8
+
+python desktop/store/media_archive.py record

@@ -177,7 +177,7 @@ async function clip(back,endOffset){
 }
 [[10,'b10'],[30,'b30'],[60,'b60']].forEach(([n,id])=>$(id).onclick=()=>clip(n,lag()));
 $('bc').onclick=()=>clip(+$('bn').value||20,lag());
-document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c'&&!/INPUT|SELECT/.test(e.target.tagName))clip(+$('bn').value||20,lag())});
+document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='c'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.target.closest('input,textarea,select,[contenteditable],button'))clip(+$('bn').value||20,lag())});
 
 $('rec').onclick=()=>{
   if(recStart===null){
@@ -196,16 +196,50 @@ async function refresh(){
     const d=document.createElement('div'); d.className='clip'+(current&&current.id===c.id?' sel':''); d.dataset.id=c.id;
     d.innerHTML=`<video src="${c.url}" muted preload="metadata"></video><div class="row"><span class="mute">${fmt(c.duration)}</span><button class="ed">Editar</button><button class="del">Borrar</button></div>`;
     d.querySelector('.ed').onclick=()=>select(c.id,list);
-    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id)current=null;refresh()};
+    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){current=null;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
     box.appendChild(d);
   });
   window._list=list;
 }
+const projectKey=id=>'cliphunter:project:v1:'+id;
+const controls=['t0','t1','layout','cropx','ratio','ax','ay','az','bx','by','bz','ov'];
+let savedSnapshot='';
+function saveProject(){
+  if(!current)return;
+  try{
+    const state={controls:Object.fromEntries(controls.map(id=>[id,$(id).value])),texts,imgs,music,sounds,vids};
+    const serialized=JSON.stringify(state);
+    if(serialized!==savedSnapshot){localStorage.setItem(projectKey(current.id),serialized);savedSnapshot=serialized}
+  }catch(e){say('No se pudo guardar el proyecto: '+e.message,1)}
+}
 function select(id,list){
   const c=(list||window._list||[]).find(x=>x.id===id); if(!c) return;
-  current=c; src.src=c.url; mirrors().forEach(m=>m.src=c.url); texts=[]; selTx=-1; renderTexts(); imgs=[]; selIm=-1; music=null; sounds=[]; renderImgs(); renderAudio(); vids=[]; selVo=-1; renderVids(); $('t0').value='0'; $('t1').value=fmt(c.duration); $('out').innerHTML='';
+  saveProject(); if(prev)prev.pause(); src.pause(); mirrors().forEach(m=>m.pause());
+  current=c; src.src=c.url; mirrors().forEach(m=>m.src=c.url);
+  texts=[]; imgs=[]; music=null; sounds=[]; vids=[]; selTx=selIm=selVo=-1;
+  const defaults=['0',String(c.duration),'A','50','50','30','50','100','70','50','100','100'];
+  controls.forEach((key,i)=>$(key).value=defaults[i]);
+  savedSnapshot='';
+  try{
+    const raw=localStorage.getItem(projectKey(id));
+    if(raw){
+      const state=JSON.parse(raw);
+      controls.forEach(key=>{if(state.controls?.[key]!=null)$(key).value=state.controls[key]});
+      texts=state.texts||[];imgs=state.imgs||[];music=state.music||null;sounds=state.sounds||[];vids=state.vids||[];
+    }
+  }catch(e){say('No se pudo recuperar el proyecto: '+e.message,1)}
+  renderTexts();renderImgs();renderAudio();renderVids();applyLayout();
+  src.volume=Math.min(1,+$('ov').value/100);
+  $('out').innerHTML='';
   document.querySelectorAll('.clip').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));
+  saveProject();
 }
+document.addEventListener('input',saveProject);
+document.addEventListener('change',saveProject);
+document.addEventListener('click',()=>queueMicrotask(saveProject));
+document.addEventListener('pointerup',saveProject);
+window.addEventListener('pagehide',saveProject);
+setInterval(saveProject,1000);
 
 // ---- vista previa vertical (espejos sincronizados con el video del editor) ----
 const src=$('src'), K=270/1080;
@@ -297,7 +331,7 @@ async function upload(f){
 function wirePick(btn,file,lib,cb){
   btn.onclick=()=>{if(!current) return say('Elige un clip y pulsa Editar.',1);file.click()};
   file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;
-    try{say('Subiendo…');cb(await upload(f));say('Listo.')}catch(e){say(e.message,1)}};
+    try{const id=current?.id;say('Subiendo…');const a=await upload(f);if(current?.id!==id){say('Archivo guardado en la biblioteca. El clip cambió.');return}cb(a);saveProject();say('Listo.')}catch(e){say(e.message,1)}};
   lib.onchange=()=>{const a=assets.find(x=>x.id===lib.value);lib.value='';if(!a)return;
     if(!current) return say('Elige un clip y pulsa Editar.',1); cb(a)};
 }
@@ -412,9 +446,10 @@ $('export').onclick=async()=>{
   if(!current) return say('Elige un clip y pulsa Editar.',1);
   const start=parseT($('t0').value)||0, end=parseT($('t1').value);
   if(end!==null&&end<=start) return say('El fin debe ser mayor que el inicio.',1);
-  say('Exportando… puede tardar unos segundos.');$('export').disabled=true;
+  saveProject(); const exportingId=current.id; say('Exportando… puede tardar unos segundos.');$('export').disabled=true;
   try{
     const r=await api('/api/export',{clip_id:current.id,start,end,layout:$('layout').value,crop_x:$('cropx').value/100,ratio:$('ratio').value/100,top:{x:$('ax').value/100,y:$('ay').value/100,z:$('az').value/100},bottom:{x:$('bx').value/100,y:$('by').value/100,z:$('bz').value/100},texts:texts.filter(t=>t.text.trim()),videos:vids.map(v=>({asset:v.asset,x:v.x,y:v.y,w:v.w,t0:v.t0,t1:v.t1,offset:v.offset,vol:v.vol})),images:imgs.map(i=>({asset:i.asset,x:i.x,y:i.y,w:i.w,t0:i.t0,t1:i.t1})),music:music?{asset:music.asset,offset:music.offset,vol:music.vol}:null,sounds:sounds.map(s=>({asset:s.asset,at:s.at,vol:s.vol})),orig_vol:$('ov').value/100});
+    if(current?.id!==exportingId){say('Exportación completada: '+r.url);$('export').disabled=false;return}
     $('out').innerHTML=`<video src="${r.url}" controls></video><div class="row" style="justify-content:center"><a href="${r.url}" download><button class="primary">Descargar (${fmt(r.duration)})</button></a></div>`;
     say('Exportado en 1080×1920.');
   }catch(e){say(e.message,1)}

@@ -178,6 +178,7 @@ class AudioItem(BaseModel):
 
 class ExportReq(BaseModel):
     clip_id: str
+    job_id: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     start: float = Field(default=0, ge=0, allow_inf_nan=False)
     end: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False)
     layout: str = "A"       # A = 16:9 con bordes difuminados, B = doble recorte, C = 9:16 recortado
@@ -397,11 +398,41 @@ def delete_asset(aid: str):
 export_slots = threading.BoundedSemaphore(4)
 export_worker = threading.Lock()
 EXPORT_TIMEOUT = 600
+jobs = {}
+jobs_lock = threading.Lock()
+
+
+@app.get("/api/export/progress/{job_id}")
+def export_progress(job_id: str):
+    with jobs_lock:
+        job = jobs.get(job_id)
+        if not job:
+            return {"state": "pending", "percent": 0}
+        state, duration, path = job
+    percent = 0
+    if state == "rendering" and path and duration:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+            times = [int(line.split("=", 1)[1]) for line in lines if re.fullmatch(r"out_time_us=[0-9]+", line)]
+            if times:
+                percent = min(99, int(max(times) / 1_000_000 / duration * 100))
+        except (OSError, ValueError):
+            pass
+    return {"state": state, "percent": percent}
+
 
 
 @app.post("/api/export")
 def export(r: ExportReq):
+    if r.job_id:
+        with jobs_lock:
+            if r.job_id in jobs:
+                raise HTTPException(409, "ID de exportación en uso")
+            jobs[r.job_id] = ("queued", 0, None)
     if not export_slots.acquire(blocking=False):
+        if r.job_id:
+            with jobs_lock:
+                jobs.pop(r.job_id, None)
         raise HTTPException(429, "Cola de exportación llena. Inténtalo más tarde.")
     try:
         if not export_worker.acquire(timeout=60):
@@ -412,6 +443,9 @@ def export(r: ExportReq):
             export_worker.release()
     finally:
         export_slots.release()
+        if r.job_id:
+            with jobs_lock:
+                jobs.pop(r.job_id, None)
 
 
 def render_export(r: ExportReq):
@@ -521,12 +555,19 @@ def render_export(r: ExportReq):
                "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.2f}",
                "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
                "-movflags", "+faststart", str(out.resolve())]
+        progress_path = work / f"progress_{uid}.txt"
+        if r.job_id:
+            with jobs_lock:
+                jobs[r.job_id] = ("rendering", dur, progress_path)
+            cmd[1:1] = ["-progress", str(progress_path.resolve()), "-nostats"]
         try:
             res = run(cmd, cwd=str(work), timeout=EXPORT_TIMEOUT)
         except subprocess.TimeoutExpired:
             out.unlink(missing_ok=True)
             raise HTTPException(504, "La exportación superó los 10 minutos.")
     finally:
+        if "progress_path" in locals():
+            progress_path.unlink(missing_ok=True)
         for f in tmp:
             f.unlink(missing_ok=True)
     if res.returncode:

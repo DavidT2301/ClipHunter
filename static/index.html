@@ -516,7 +516,7 @@ $('export').onclick=async()=>{
     $('export-meter').value=100;$('export-status').textContent='Exportación completada';
     if(current?.id!==exportingId){say('Exportación completada: '+r.url);return}
     $('out').innerHTML=`<video src="${r.url}" controls></video><div class="row" style="justify-content:center"><a href="${r.url}" download><button class="primary">Descargar (${fmt(r.duration)})</button></a></div>`;
-    say('Exportado en 1080×1920.');
+    say('Exportado en 1080×1920 · codificador: '+(r.encoder||'cpu'));
   }catch(e){say(e.message,1);$('export-status').textContent='Error al exportar'}
   finally{polling=false;$('export').disabled=false;}
 };

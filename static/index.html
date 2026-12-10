@@ -44,6 +44,16 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute
 label input{width:96px}
 #out video{width:216px;display:block;margin:10px auto 0;border-radius:8px}
 #msg{min-height:20px;margin-top:8px;font-size:13px}.err{color:var(--rec)}
+#timeline{margin-top:12px;min-width:0}
+.tl-row{display:grid;grid-template-columns:88px minmax(0,1fr);gap:6px;align-items:center;margin:4px 0}
+.tl-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mute)}
+.tl-lane{height:30px;position:relative;background:var(--bg);border:1px solid var(--line);border-radius:5px;overflow:hidden;touch-action:pan-y}
+.tl-bar{position:absolute;top:3px;bottom:3px;background:#386d9b;border:0;border-radius:4px;padding:0 6px;font-size:11px;overflow:hidden;white-space:nowrap;touch-action:none;cursor:grab;min-width:5px}
+.tl-bar.text{background:#7353a0}.tl-bar.image{background:#326f64}.tl-bar.audio{background:#9a6733}.tl-bar.trim{background:#746235}.tl-bar:focus-visible{outline:2px solid var(--accent)}
+.tl-cursor{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);pointer-events:none;z-index:2}
+.tl-ruler{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+#tl-seek{width:100%}
+#tl-edit input{width:80px}
 </style>
 </head>
 <body>
@@ -80,6 +90,19 @@ label input{width:96px}
         <div id="ovv"></div><div id="oi"></div><div id="ovl"></div>
       </div>
       <video id="src" controls playsinline></video>
+      <div id="timeline" hidden>
+        <div class="row"><h2>Línea de tiempo</h2><span id="tl-time" class="mute"></span></div>
+        <input id="tl-seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Posición de reproducción">
+        <div class="tl-row"><span class="mute">Pistas</span><div class="tl-ruler" id="tl-ruler"></div></div>
+        <div id="tl-tracks"></div>
+        <div id="tl-edit" class="row" hidden>
+          <span id="tl-name" class="mute"></span>
+          <label>Inicio (s)<input id="tl-start" type="number" min="0" step="0.1"></label>
+          <label id="tl-end-label">Fin (s)<input id="tl-end" type="number" min="0" step="0.1"></label>
+          <button id="tl-apply">Aplicar</button>
+        </div>
+        <p class="mute">Arrastra una capa para moverla. Selecciónala para ajustar sus tiempos. La música cubre el recorte; los sonidos se muestran como marcadores.</p>
+      </div>
       <div class="row" style="justify-content:center">
         <label>Inicio (s o m:ss)<input id="t0" value="0"></label>
         <label>Fin<input id="t1" value=""></label>
@@ -196,7 +219,7 @@ async function refresh(){
     const d=document.createElement('div'); d.className='clip'+(current&&current.id===c.id?' sel':''); d.dataset.id=c.id;
     d.innerHTML=`<video src="${c.url}" muted preload="metadata"></video><div class="row"><span class="mute">${fmt(c.duration)}</span><button class="ed">Editar</button><button class="del">Borrar</button></div>`;
     d.querySelector('.ed').onclick=()=>select(c.id,list);
-    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){current=null;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
+    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){current=null;$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
     box.appendChild(d);
   });
   window._list=list;
@@ -209,7 +232,7 @@ function saveProject(){
   try{
     const state={controls:Object.fromEntries(controls.map(id=>[id,$(id).value])),texts,imgs,music,sounds,vids};
     const serialized=JSON.stringify(state);
-    if(serialized!==savedSnapshot){localStorage.setItem(projectKey(current.id),serialized);savedSnapshot=serialized}
+    if(serialized!==savedSnapshot){localStorage.setItem(projectKey(current.id),serialized);savedSnapshot=serialized;renderTimeline()}
   }catch(e){say('No se pudo guardar el proyecto: '+e.message,1)}
 }
 function select(id,list){
@@ -220,6 +243,7 @@ function select(id,list){
   const defaults=['0',String(c.duration),'A','50','50','30','50','100','70','50','100','100'];
   controls.forEach((key,i)=>$(key).value=defaults[i]);
   savedSnapshot='';
+  timelineSelection=null;
   try{
     const raw=localStorage.getItem(projectKey(id));
     if(raw){
@@ -232,7 +256,7 @@ function select(id,list){
   src.volume=Math.min(1,+$('ov').value/100);
   $('out').innerHTML='';
   document.querySelectorAll('.clip').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));
-  saveProject();
+  saveProject();renderTimeline();
 }
 document.addEventListener('input',saveProject);
 document.addEventListener('change',saveProject);
@@ -455,6 +479,90 @@ $('export').onclick=async()=>{
   }catch(e){say(e.message,1)}
   $('export').disabled=false;
 };
+// Timeline shares the editor model; no separate render/export state.
+let timelineSelection=null, timelineDragging=false;
+const tlClamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+function timelineRange(start,end,duration,delta=0){
+  const a=tlClamp(start,0,duration), b=tlClamp(end,a,duration);
+  const length=b-a, next=tlClamp(a+delta,0,duration-length);
+  return [next,next+length];
+}
+function timelineItems(){
+  if(!current)return [];
+  const d=current.duration;
+  const start=tlClamp(parseT($('t0').value)??0,0,d),end=tlClamp(parseT($('t1').value)??d,start,d);
+  const items=[{key:'trim',label:'Video base',name:'Recorte',type:'trim',start,end,apply:(a,b)=>{$('t0').value=a.toFixed(2);$('t1').value=b.toFixed(2)}}];
+  for(const [type,arr,label] of [['video',vids,'Video'],['image',imgs,'Imagen'],['text',texts,'Texto']]){
+    arr.forEach((v,i)=>items.push({key:type+i,label:label+' '+(i+1),name:v.name||v.text||label,type,start:v.t0,end:v.t1,apply:(a,b)=>{v.t0=a;v.t1=b}}));
+  }
+  if(music)items.push({key:'music',label:'Música',name:music.name,type:'audio',start,end,readOnly:true});
+  sounds.forEach((v,i)=>items.push({key:'sound'+i,label:'Sonido '+(i+1),name:v.name,type:'audio',start:v.at,end:v.at,point:true,apply:a=>v.at=a}));
+  return items;
+}
+function updateTimelineCursor(){
+  if(!current)return;
+  const pos=tlClamp(src.currentTime,0,current.duration);
+  $('tl-seek').value=pos;$('tl-time').textContent=pos.toFixed(2)+' / '+current.duration.toFixed(2)+' s';
+  document.querySelectorAll('.tl-cursor').forEach(el=>el.style.left=(pos/current.duration*100)+'%');
+}
+function renderTimeline(){
+  if(!current||timelineDragging)return;
+  const d=current.duration;if(!(d>0))return;
+  $('timeline').hidden=false;$('tl-seek').max=d;
+  const ruler=$('tl-ruler');ruler.replaceChildren();
+  for(let i=0;i<=4;i++){const n=document.createElement('span');n.textContent=(d*i/4).toFixed(1)+'s';ruler.append(n)}
+  const tracks=$('tl-tracks');tracks.replaceChildren();
+  const items=timelineItems();
+  for(const item of items){
+    const row=document.createElement('div');row.className='tl-row';
+    const label=document.createElement('span');label.className='tl-label';label.textContent=item.label;
+    const lane=document.createElement('div');lane.className='tl-lane';
+    const bar=document.createElement('button');bar.type='button';bar.className='tl-bar '+item.type;bar.textContent=item.name;bar.title=item.name;
+    const [start,end]=timelineRange(item.start,item.end,d);
+    const paint=(a,b)=>{bar.style.left=a/d*100+'%';bar.style.width=Math.max(item.point?1:0.7,(b-a)/d*100)+'%'};
+    paint(start,end);
+    bar.disabled=!!item.readOnly;
+    bar.onclick=e=>{e.stopPropagation();timelineSelection=item.key;showTimelineEdit();};
+    if(!item.readOnly)bar.onpointerdown=e=>{
+      if(e.button!==0)return;
+      e.stopPropagation();bar.setPointerCapture(e.pointerId);timelineDragging=true;
+      const x=e.clientX,w=lane.getBoundingClientRect().width;
+      let a=start,b=end;
+      bar.onpointermove=ev=>{[a,b]=timelineRange(start,end,d,(ev.clientX-x)/w*d);paint(a,b)};
+      const finish=ev=>{
+        bar.onpointermove=null;bar.onpointerup=null;bar.onpointercancel=null;
+        timelineDragging=false;
+        if(ev.type==='pointerup'){item.apply(a,b);timelineSelection=item.key;refreshTimelineModel()}
+        else renderTimeline();
+      };
+      bar.onpointerup=finish;bar.onpointercancel=finish;
+    };
+    lane.onclick=e=>{if(e.target!==lane)return;const rect=lane.getBoundingClientRect();src.currentTime=tlClamp((e.clientX-rect.left)/rect.width*d,0,d)};
+    const cursor=document.createElement('span');cursor.className='tl-cursor';lane.append(bar,cursor);row.append(label,lane);tracks.append(row);
+  }
+  showTimelineEdit();updateTimelineCursor();
+}
+function showTimelineEdit(){
+  const item=timelineItems().find(x=>x.key===timelineSelection&&!x.readOnly);
+  $('tl-edit').hidden=!item;if(!item)return;
+  $('tl-name').textContent=item.label;
+  $('tl-start').max=current.duration;$('tl-end').max=current.duration;
+  $('tl-start').value=tlClamp(item.start,0,current.duration).toFixed(2);
+  $('tl-end').value=tlClamp(item.end,0,current.duration).toFixed(2);
+  $('tl-end-label').hidden=!!item.point;
+}
+function refreshTimelineModel(){
+  renderTexts();renderImgs();renderVids();renderAudio();saveProject();renderTimeline();
+}
+$('tl-apply').onclick=()=>{
+  const item=timelineItems().find(x=>x.key===timelineSelection&&!x.readOnly);if(!item)return;
+  const a=$('tl-start').valueAsNumber,b=item.point?a:$('tl-end').valueAsNumber;
+  if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b>current.duration||(!item.point&&b-a<0.2)){say('Intervalo inválido en la línea de tiempo.',1);return}
+  item.apply(a,b);refreshTimelineModel();
+};
+$('tl-seek').oninput=()=>{if(current)src.currentTime=+$('tl-seek').value};
+src.addEventListener('timeupdate',updateTimelineCursor);
+src.addEventListener('seeked',updateTimelineCursor);
 refresh(); loadAssets();
 </script>
 </body>

@@ -857,7 +857,7 @@ $('account-form').onsubmit=async e=>{
   finally{$('account-submit').disabled=false}
 };
 $('account-out').onclick=async()=>{try{saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}await api('/api/account/logout',{});location.reload()}catch(e){say(e.message,1)}};
-(async()=>{const a=await api('/api/account/status');registered=a.registered;if(a.required)$('update-check').hidden=false;if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
+(async()=>{const a=await api('/api/account/status');registered=a.registered;if(a.required&&!a.store)$('update-check').hidden=false;if(a.store)$('app-version').textContent='· v0.7.0 · Store';if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
 </script>
 </body>
 </html>

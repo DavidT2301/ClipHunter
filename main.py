@@ -14,6 +14,7 @@ from social import upload_youtube
 BASE = Path(__file__).parent
 DATA = Path(os.environ.get("CLIPHUNTER_DATA", str(BASE / "data")))
 DESKTOP = os.environ.get("CLIPHUNTER_DESKTOP") == "1"
+STORE_EDITION = DESKTOP and os.environ.get("CLIPHUNTER_STORE") == "1"
 DESKTOP_BOOTSTRAP = os.environ.get("CLIPHUNTER_BOOTSTRAP", "")
 DESKTOP_COOKIE = secrets.token_urlsafe(32) if DESKTOP else ""
 DESKTOP_LOCK = threading.Lock()
@@ -118,7 +119,7 @@ def account_status():
         return {"required": False, "active": True}
     with db() as conn:
         row = conn.execute("SELECT email FROM account WHERE id=1").fetchone()
-    return {"required": True, "registered": bool(row), "active": ACCOUNT_ACTIVE, "email": row[0] if row and ACCOUNT_ACTIVE else None}
+    return {"required": True, "registered": bool(row), "active": ACCOUNT_ACTIVE, "store": STORE_EDITION, "email": row[0] if row and ACCOUNT_ACTIVE else None}
 
 @app.post("/api/account/register")
 def register(r: Credentials):
@@ -246,7 +247,7 @@ UPDATE_LOCK = threading.Lock()
 
 @app.get("/api/updates")
 def check_update():
-    if not DESKTOP:
+    if not DESKTOP or STORE_EDITION:
         raise HTTPException(404)
     try:
         release = updater.release_info()
@@ -269,14 +270,14 @@ UPDATE_FILE = None
 
 @app.get("/api/updates/progress")
 def update_progress():
-    if not DESKTOP:
+    if not DESKTOP or STORE_EDITION:
         raise HTTPException(404)
     with UPDATE_LOCK:
         return dict(UPDATE_STATE)
 
 @app.post("/api/updates/prepare")
 def prepare_update():
-    if not DESKTOP:
+    if not DESKTOP or STORE_EDITION:
         raise HTTPException(404)
     with UPDATE_LOCK:
         if UPDATE_STATE["state"] in ("downloading", "ready"):
@@ -320,7 +321,7 @@ def update_worker():
 @app.post("/api/updates/install")
 def update_install():
     global UPDATE_PENDING
-    if not DESKTOP or os.name != "nt":
+    if not DESKTOP or STORE_EDITION or os.name != "nt":
         raise HTTPException(404)
     with UPDATE_LOCK:
         if UPDATE_STATE["state"] != "ready" or not UPDATE_STATE.get("signed") or not UPDATE_FILE:
@@ -330,7 +331,7 @@ def update_install():
 
 @app.post("/api/updates/folder")
 def update_folder():
-    if not DESKTOP or os.name != "nt":
+    if not DESKTOP or STORE_EDITION or os.name != "nt":
         raise HTTPException(404)
     with UPDATE_LOCK:
         if UPDATE_STATE["state"] != "ready" or not UPDATE_FILE or not UPDATE_FILE.is_file():

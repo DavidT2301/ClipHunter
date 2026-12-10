@@ -1,0 +1,64 @@
+name: ClipsHunter Microsoft Store MSIX
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, store-msix]
+    paths: [".github/workflows/windows-msix.yml", "desktop/store/**", "desktop.py", "main.py", "static/**"]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: |
+          python -m pip install -r requirements.txt pyinstaller pywebview
+          python -m pip check
+      - name: Obtain redistributable runtime and media tools
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path vendor, tools | Out-Null
+          $url = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
+          Invoke-WebRequest $url -OutFile vendor/ffmpeg.zip
+          $expected = ((Invoke-RestMethod "${url}.sha256") -split '\s+')[0]
+          if ((Get-FileHash vendor/ffmpeg.zip -Algorithm SHA256).Hash -ne $expected) { throw 'FFmpeg checksum mismatch' }
+          Expand-Archive vendor/ffmpeg.zip vendor/ffmpeg
+          $ff = Get-ChildItem vendor/ffmpeg -Directory | Select-Object -First 1
+          Copy-Item "$($ff.FullName)/bin/ffmpeg.exe","$($ff.FullName)/bin/ffprobe.exe" tools
+          Copy-Item "$($ff.FullName)/LICENSE" tools
+          npm pack hls.js@1.5.17 --ignore-scripts
+          tar -xf hls.js-1.5.17.tgz
+          Copy-Item package/dist/hls.min.js static/
+          Copy-Item package/LICENSE static/hls-LICENSE.txt
+          & tools/ffmpeg.exe -version
+          & tools/ffprobe.exe -version
+      - name: Run tests
+        run: |
+          $env:PATH = "$(Get-Location)\tools;$env:PATH"
+          python -m pip install httpx
+          python -m unittest discover -s tests
+          node tests/test_history.js
+          node tests/test_timeline.js
+      - name: Bundle yt-dlp
+        run: |
+          python -m PyInstaller --noconfirm --onefile --console --name yt-dlp --collect-all yt_dlp desktop/yt_entry.py
+          Copy-Item dist/yt-dlp.exe tools/
+          & tools/yt-dlp.exe --version
+      - name: Bundle desktop app
+        run: |
+          python -m PyInstaller --noconfirm --onedir --windowed --name ClipHunter --add-data "static;static" --add-data "tools;tools" --collect-all webview --collect-submodules uvicorn desktop.py
+          if (!(Test-Path dist/ClipHunter/ClipHunter.exe)) { throw 'Missing app' }
+          if (!(Test-Path dist/ClipHunter/_internal/tools/ffmpeg.exe)) { throw 'Missing FFmpeg' }
+      - name: Build Store package
+        shell: pwsh
+        run: ./desktop/store/build.ps1
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ClipsHunter-Store-MSIX
+          path: release/ClipsHunter-0.7.0-x64.msix
+          if-no-files-found: error

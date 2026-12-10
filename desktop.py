@@ -55,6 +55,42 @@ class CloseCoordinator:
         self.window.destroy()
 
 
+def store_data_directory(legacy):
+    """Use the packaged application's LocalState and copy previous projects once."""
+    import ctypes
+    from ctypes import wintypes
+    import shutil
+    import sqlite3
+    length = wintypes.UINT(0)
+    get_family = ctypes.windll.kernel32.GetCurrentPackageFamilyName
+    if get_family(ctypes.byref(length), None) != 122:
+        raise RuntimeError("No se pudo identificar el paquete de Microsoft Store")
+    family = ctypes.create_unicode_buffer(length.value)
+    if get_family(ctypes.byref(length), family) != 0:
+        raise RuntimeError("No se pudo identificar el paquete de Microsoft Store")
+    target = Path(os.environ["LOCALAPPDATA"]) / "Packages" / family.value / "LocalState" / "data"
+    if target.exists():
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    import tempfile
+    staging = Path(tempfile.mkdtemp(prefix="migration-", dir=target.parent))
+    try:
+        for name in ("clips", "assets"):
+            if (legacy / name).is_dir():
+                shutil.copytree(legacy / name, staging / name)
+        if (legacy / "workspace.sqlite3").is_file():
+            with sqlite3.connect(str(legacy / "workspace.sqlite3"), timeout=10) as source:
+                with sqlite3.connect(str(staging / "workspace.sqlite3")) as dest:
+                    source.backup(dest)
+        if (legacy / "onboarding-v1.done").is_file():
+            shutil.copy2(legacy / "onboarding-v1.done", staging / "onboarding-v1.done")
+        staging.rename(target)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return target
+
+
 def main():
     # Windowed PyInstaller processes have no console streams.
     if sys.stdout is None:
@@ -65,6 +101,12 @@ def main():
     import webview
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
     data = Path(os.environ["LOCALAPPDATA"]) / "ClipHunterDesktop" / "data"
+    store_edition = (base / "store-edition").is_file()
+    if store_edition:
+        data = store_data_directory(data)
+        os.environ["CLIPHUNTER_STORE"] = "1"
+    else:
+        os.environ.pop("CLIPHUNTER_STORE", None)
     data.mkdir(parents=True, exist_ok=True)
     import logging
     from logging.handlers import RotatingFileHandler
@@ -111,7 +153,7 @@ def main():
     # After the server drains, commit the newest in-memory snapshots.
     for cid, snapshot in locals().get("closing_edits", {}).items():
         backend.store_edit(cid, backend.Snapshot(snapshot=snapshot))
-    if backend.UPDATE_PENDING:
+    if not store_edition and backend.UPDATE_PENDING:
         # Re-check immediately before launching; normal installer UI, no silent installation.
         if backend.updater.signer(backend.UPDATE_PENDING) != backend.updater.current_signer() or not backend.updater.current_signer():
             raise RuntimeError("Firma de actualización inválida.")

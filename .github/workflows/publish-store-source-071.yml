@@ -1,0 +1,31 @@
+name: Publish verified Store 0.7.1 corresponding source
+on:
+  push:
+    branches: [publish-store-source-0.7.1]
+    paths: ['.github/workflows/publish-store-source-071.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Retrieve exact completed build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 48632056874 --repo "$GITHUB_REPOSITORY" --name ClipsHunter-Store-QA-MSIX --dir artifact
+          echo 'c66571492486ede512022804ba2a36cade60b41df0fb4a16050ce9765b9efe80  artifact/vendor/ffmpeg-corresponding-source.tar.gz' | sha256sum -c -
+          mkdir publish
+          cp artifact/vendor/ffmpeg-corresponding-source.tar.gz publish/
+          cp artifact/static/third-party-notices.txt publish/
+          cp artifact/static/native-licenses/ffmpeg-config.txt publish/
+          (cd publish && sha256sum * > SHA256SUMS.txt)
+      - name: Publish source only as separate release, not an app update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create store-0.7.1-source publish/* --repo "$GITHUB_REPOSITORY" --target 44edf24666990447ad8034b0f22d1c04e2902959 --title "ClipsHunter Store 0.7.1 - corresponding media source" --notes "Corresponding FFmpeg/FFprobe source and build inputs for Store MSIX 0.7.1.0; GPL notices and build configuration included. Source only, not an installer or application release." --prerelease --latest=false

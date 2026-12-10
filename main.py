@@ -398,6 +398,32 @@ def delete_asset(aid: str):
 export_slots = threading.BoundedSemaphore(4)
 export_worker = threading.Lock()
 EXPORT_TIMEOUT = 600
+ENCODER_OPTIONS = {
+    "cpu": ["-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "20"],
+    "nvenc": ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", "20"],
+    "qsv": ["-c:v", "h264_qsv", "-global_quality", "20"],
+    "amf": ["-c:v", "h264_amf", "-quality", "balanced", "-qp_i", "20", "-qp_p", "20"],
+}
+def encoder_command(cmd, encoder):
+    start = cmd.index("-c:v")
+    end = cmd.index("-c:a", start)
+    return cmd[:start] + ENCODER_OPTIONS[encoder] + cmd[end:]
+
+def run_encoder(cmd, work, out, progress_path):
+    requested = os.getenv("CLIPHUNTER_ENCODER", "cpu").lower()
+    encoder = requested if requested in ENCODER_OPTIONS else "cpu"
+    deadline = time.monotonic() + EXPORT_TIMEOUT
+    result = run(encoder_command(cmd, encoder), cwd=str(work), timeout=EXPORT_TIMEOUT)
+    if result.returncode and encoder != "cpu":
+        out.unlink(missing_ok=True)
+        progress_path.unlink(missing_ok=True)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(cmd, EXPORT_TIMEOUT)
+        result = run(encoder_command(cmd, "cpu"), cwd=str(work), timeout=remaining)
+        encoder = "cpu"
+    return result, encoder
+
 jobs = {}
 jobs_lock = threading.Lock()
 
@@ -561,7 +587,7 @@ def render_export(r: ExportReq):
                 jobs[r.job_id] = ("rendering", dur, progress_path)
             cmd[1:1] = ["-progress", str(progress_path.resolve()), "-nostats"]
         try:
-            res = run(cmd, cwd=str(work), timeout=EXPORT_TIMEOUT)
+            res, encoder = run_encoder(cmd, work, out, progress_path)
         except subprocess.TimeoutExpired:
             out.unlink(missing_ok=True)
             raise HTTPException(504, "La exportación superó los 10 minutos.")
@@ -574,7 +600,7 @@ def render_export(r: ExportReq):
         out.unlink(missing_ok=True)
         (DATA / "export_error.log").write_text(res.stderr, encoding="utf-8")
         raise HTTPException(500, "Error al exportar: " + res.stderr[-300:])
-    return {"url": f"/files/{out.name}", "duration": probe_duration(out)}
+    return {"url": f"/files/{out.name}", "duration": probe_duration(out), "encoder": encoder}
 
 
 @app.on_event("shutdown")

@@ -80,8 +80,8 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.6.5</span></small></div></div>
-  <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
+  <div class="brand"><span class="brandmark">CH</span><div><b>ClipHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.7.0</span></small></div></div>
+  <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-smart" class="nav-btn" aria-pressed="false">Smart Clips</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
   <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><button id="release-notes">Novedades</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
 <div class="statusbar" role="status"><span class="status-dot"></span><div id="msg" class="mute">Listo para empezar. Carga un vídeo o una transmisión.</div></div>
@@ -101,6 +101,15 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
       </section>
       <section class="library-card"><div class="section-heading"><span class="step-number">3</span><div><h2>Biblioteca de clips</h2><p>Selecciona uno y pulsa Editar.</p></div></div><div class="folder-form"><input id="folder-name" type="text" maxlength="80" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto"><button id="folder-add">+ Crear</button></div><div id="folders" class="folder-strip"></div><div id="clips"><div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div></div></section>
     </div>
+  </div>
+  <div id="smart-page" class="workspace" hidden>
+    <div class="pagehead"><div><h1>Smart Clips</h1><p>Encuentra posibles momentos destacados con análisis local de audio e imagen.</p></div><span class="pill">Beta · Sin conexión a IA</span></div>
+    <div class="capture-grid"><section><div class="section-heading"><span class="step-number">1</span><div><h2>Selecciona el vídeo</h2><p>Hasta 30 minutos y 200 MB por archivo subido. También puedes analizar clips del directo ya capturados.</p></div></div>
+    <div class="row"><label>Clip de biblioteca <select id="smart-source"><option value="">Selecciona un vídeo</option></select></label><label>Subir vídeo <input id="smart-upload" type="file" accept="video/*,.mkv"></label></div>
+    <p id="smart-name" class="mute">Sin vídeo seleccionado</p><video id="smart-preview" controls preload="metadata" style="width:100%;max-height:400px;background:#111;border-radius:10px"></video>
+    <div class="row" style="margin-top:12px"><label>Duración deseada (s) <input id="smart-length" type="number" min="5" max="60" value="30"></label><button id="smart-analyze" class="primary">Analizar vídeo</button></div>
+    <p id="smart-status" role="status" class="mute">El análisis no modifica el vídeo original.</p></section>
+    <section><div class="section-heading"><span class="step-number">2</span><div><h2>Momentos sugeridos</h2><p>La puntuación es una heurística, no una garantía de calidad.</p></div></div><div id="smart-results" style="display:grid;gap:10px"><p class="mute">Aquí aparecerán los resultados.</p></div></section></div>
   </div>
   <div id="edit-page" class="workspace" hidden>
     <div class="pagehead"><div><span class="eyebrow">ESTUDIO DE EDICIÓN</span><h1>Editar clip</h1><p>Recorta, cambia el encuadre y añade capas a tu vídeo vertical.</p></div><button id="back-capture">← Ir a captura</button></div>
@@ -183,7 +192,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
   </div>
 </main>
 <dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
-<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipHunter</h2><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
+<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipHunter</h2><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
 <dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
 <script>
 const $=id=>document.getElementById(id);
@@ -243,7 +252,7 @@ async function clip(back,endOffset){
 }
 [[10,'b10'],[30,'b30'],[60,'b60']].forEach(([n,id])=>$(id).onclick=()=>clip(n,lag()));
 $('bc').onclick=()=>clip(+$('bn').value||20,lag());
-document.addEventListener('keydown',e=>{if(!$('tour').open&&$('edit-page').hidden&&e.key.toLowerCase()==='c'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.target.closest('input,textarea,select,[contenteditable],button'))clip(+$('bn').value||20,lag())});
+document.addEventListener('keydown',e=>{if(!$('tour').open&&!$('capture-page').hidden&&e.key.toLowerCase()==='c'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&!e.target.closest('input,textarea,select,[contenteditable],button'))clip(+$('bn').value||20,lag())});
 
 $('rec').onclick=()=>{
   if(recStart===null){
@@ -703,9 +712,10 @@ $('tl-seek').oninput=()=>{if(current)src.currentTime=+$('tl-seek').value};
 src.addEventListener('timeupdate',updateTimelineCursor);
 src.addEventListener('seeked',updateTimelineCursor);
 function showWorkspace(which){
-  const capture=which==='capture';
-  $('capture-page').hidden=!capture;$('edit-page').hidden=capture;
-  for(const [id,active] of [['nav-capture',capture],['nav-edit',!capture]]){
+  const capture=which==='capture', smart=which==='smart';
+  $('capture-page').hidden=!capture;$('edit-page').hidden=which!=='edit';$('smart-page').hidden=!smart;
+  if(!smart)$('smart-preview').pause();
+  for(const [id,active] of [['nav-capture',capture],['nav-smart',smart],['nav-edit',which==='edit']]){
     $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));
   }
   window.scrollTo({top:0,behavior:'instant'});
@@ -714,6 +724,53 @@ function updateEditor(){
   $('editor-empty').hidden=!!current;$('editor-tools').hidden=!current;
 }
 $('nav-capture').onclick=$('back-capture').onclick=$('choose-clip').onclick=()=>showWorkspace('capture');
+let smartSource=null, smartBusy=false, smartPreviewEnd=null, smartSources=new Map();
+$('smart-preview').addEventListener('timeupdate',()=>{const v=$('smart-preview');if(smartPreviewEnd!==null&&v.currentTime>=smartPreviewEnd){v.pause();smartPreviewEnd=null}});
+function smartSetSource(source){
+  smartSource=source;smartPreviewEnd=null;$('smart-preview').src=source?.url||'';$('smart-name').textContent=source?.name||'Sin vídeo seleccionado';$('smart-results').replaceChildren();
+  $('smart-status').textContent='Listo para analizar.';
+}
+function smartSetBusy(busy){
+  smartBusy=busy;for(const id of ['smart-source','smart-upload','smart-length','smart-analyze'])$(id).disabled=busy;
+  $('smart-results').querySelectorAll('button').forEach(b=>b.disabled=busy);
+}
+$('nav-smart').onclick=async()=>{
+  showWorkspace('smart');
+  try{
+    const [clips,files]=await Promise.all([api('/api/clips'),api('/api/assets')]);const list=$('smart-source');
+    smartSources=new Map();list.replaceChildren(new Option('Selecciona un vídeo',''));
+    for(const c of clips){const key='clip:'+c.id;const item={source:'clip',id:c.id,url:c.url,name:'Clip '+c.id+' · '+fmt(c.duration)};smartSources.set(key,item);list.add(new Option(item.name,key))}
+    for(const a of files.filter(a=>a.kind==='video')){const key='asset:'+a.id;const item={source:'asset',id:a.id,url:a.url,name:a.name};smartSources.set(key,item);list.add(new Option(item.name,key))}
+    list.value=smartSource?smartSource.source+':'+smartSource.id:'';
+  }catch(e){say(e.message,1)}
+};
+$('smart-source').onchange=()=>smartSetSource(smartSources.get($('smart-source').value)||null);
+$('smart-upload').onchange=async()=>{
+  const file=$('smart-upload').files[0];$('smart-upload').value='';if(!file||smartBusy)return;
+  smartSetBusy(true);$('smart-status').textContent='Importando vídeo…';
+  try{if(!/\.(mp4|mov|webm|mkv)$/i.test(file.name))throw Error('Selecciona un vídeo MP4, MOV, WEBM o MKV.');const a=await upload(file);if(a.kind!=='video')throw Error('Selecciona un vídeo.');$('smart-source').value='';smartSetSource({source:'asset',id:a.id,url:a.url,name:a.name});}
+  catch(e){$('smart-status').textContent=e.message}finally{smartSetBusy(false)}
+};
+$('smart-analyze').onclick=async()=>{
+  if(!smartSource||smartBusy){$('smart-status').textContent='Selecciona un vídeo primero.';return}
+  const source=smartSource,length=Number($('smart-length').value);
+  if(!Number.isInteger(length)||length<5||length>60){$('smart-status').textContent='Elige entre 5 y 60 segundos.';return}
+  smartSetBusy(true);$('smart-results').replaceChildren();$('smart-status').textContent='Analizando audio e imagen… Puede tardar varios minutos.';
+  try{
+    const data=await api('/api/smart/analyze',{source:source.source,id:source.id,length});
+    $('smart-status').textContent=data.suggestions.length?'Análisis terminado · '+data.suggestions.length+' sugerencias.':'No se detectaron señales destacadas suficientes.';
+    for(const item of data.suggestions){
+      const card=document.createElement('div');card.className='clip';const title=document.createElement('strong');title.textContent=fmt(item.start)+' – '+fmt(item.end)+' · '+item.score+'/100';
+      const reason=document.createElement('p');reason.textContent=item.reasons.join(' + ');
+      const preview=document.createElement('button');preview.textContent='Previsualizar';preview.onclick=()=>{const v=$('smart-preview');smartPreviewEnd=item.end;v.currentTime=item.start;v.play().catch(()=>{})};
+      const btn=document.createElement('button');btn.className='primary';btn.textContent='Crear y editar';btn.onclick=async()=>{
+        if(smartBusy)return;smartSetBusy(true);$('smart-status').textContent='Creando clip…';
+        try{const c=await api('/api/smart/cut',{source:source.source,id:source.id,length,start:item.start,end:item.end});await refresh();select(c.id);$('smart-status').textContent='Clip guardado.';}catch(e){$('smart-status').textContent=e.message}finally{smartSetBusy(false)}
+      };
+      const row=document.createElement('div');row.className='row';row.append(preview,btn);card.append(title,reason,row);$('smart-results').append(card);
+    }
+  }catch(e){$('smart-status').textContent=e.message}finally{smartSetBusy(false)}
+};
 $('nav-edit').onclick=()=>{updateEditor();showWorkspace('edit')};
 $('url').addEventListener('keydown',e=>{if(e.key==='Enter')$('load').click()});
 const tourSteps=[

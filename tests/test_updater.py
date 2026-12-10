@@ -32,13 +32,13 @@ class UpdateTests(unittest.TestCase):
 
     def test_release_discovery_and_bad_metadata(self):
         import json
-        tag="v0.7.0"
+        tag="v99.0.0"
         asset={"name":updater.ASSET,"browser_download_url":f"https://github.com/{updater.REPO}/releases/download/{tag}/{updater.ASSET}","digest":"sha256:"+"a"*64,"size":123}
         release={"tag_name":tag,"draft":False,"prerelease":False,"assets":[asset]}
         def response():
             return io.BytesIO(json.dumps(release).encode())
         with patch("updater.urlopen",side_effect=lambda *a,**kw:response()):
-            self.assertEqual(updater.release_info()["version"],"0.7.0")
+            self.assertEqual(updater.release_info()["version"],"99.0.0")
             release["prerelease"]=True
             self.assertIsNone(updater.release_info())
             release["prerelease"]=False

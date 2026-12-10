@@ -733,6 +733,94 @@ def validate_media(path: Path, ext: str):
         raise HTTPException(400, "El contenido no coincide con el formato o está dañado")
 
 
+# Smart Clips uses existing validated media, never arbitrary filesystem paths.
+import smartclips
+import math
+SMART_LOCK = threading.Lock()
+
+class SmartRequest(BaseModel):
+    source: str = Field(pattern="^(clip|asset)$")
+    id: str = Field(pattern="^[a-f0-9]{8}$")
+    length: int = Field(default=30, ge=5, le=60)
+
+class SmartCut(SmartRequest):
+    start: float = Field(ge=0, allow_inf_nan=False)
+    end: float = Field(gt=0, allow_inf_nan=False)
+
+def smart_source(r):
+    path = CLIPS / f"clip_{r.id}.mp4" if r.source == "clip" else find_asset(r.id)
+    if not path.is_file() or path.suffix.lower() not in VID_EXT:
+        raise HTTPException(404, "Vídeo no encontrado")
+    duration_result = run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], timeout=15)
+    try:
+        duration = float(duration_result.stdout.strip()) if duration_result.returncode == 0 else 0
+    except ValueError:
+        duration = 0
+    if not math.isfinite(duration) or not 0 < duration <= smartclips.MAX_DURATION:
+        raise HTTPException(400, "Se admiten vídeos de hasta 30 minutos")
+    return path, duration
+
+@app.post("/api/smart/analyze")
+def smart_analyze(r: SmartRequest):
+    if not SMART_LOCK.acquire(blocking=False):
+        raise HTTPException(409, "Ya hay un análisis o recorte en curso")
+    try:
+        path, duration = smart_source(r)
+        common = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-threads", "2", "-i", str(path)]
+        audio = []
+        audio_probe = run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-select_streams", "a:0", "-show_entries", "stream=index", "-of", "csv=p=0", str(path)], timeout=15)
+        if audio_probe.returncode:
+            raise HTTPException(422, "No se pudo leer el vídeo")
+        if audio_probe.stdout.strip():
+            result = run(common + ["-vn", "-af", "aresample=8000,asetnsamples=n=8000:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-", "-f", "null", "-"], timeout=180)
+            if result.returncode:
+                raise HTTPException(422, "No se pudo analizar el audio")
+            audio = list(smartclips.metadata(result.stdout, "lavfi.astats.Overall.RMS_level"))
+        result = run(common + ["-an", "-filter_threads", "1", "-vf", "fps=4,scale=320:-2,select=gt(scene\\,0.30),metadata=print:key=lavfi.scene_score:file=-", "-f", "null", "-"], timeout=240)
+        if result.returncode:
+            raise HTTPException(422, "No se pudo analizar la imagen")
+        scenes = list(smartclips.metadata(result.stdout, "lavfi.scene_score"))
+        return {"duration": duration, "suggestions": smartclips.suggest(duration, audio, scenes, r.length)}
+    except subprocess.TimeoutExpired:
+        raise HTTPException(504, "El análisis tardó demasiado; prueba un vídeo más corto")
+    finally:
+        SMART_LOCK.release()
+
+@app.post("/api/smart/cut")
+def smart_cut(r: SmartCut):
+    if not SMART_LOCK.acquire(blocking=False):
+        raise HTTPException(409, "Ya hay un análisis o recorte en curso")
+    out = None
+    try:
+        path, duration = smart_source(r)
+        if not 0 <= r.start < r.end <= duration+.01 or r.end-r.start > 60.01:
+            raise HTTPException(400, "Intervalo inválido")
+        cid = uuid.uuid4().hex[:8]
+        out = CLIPS / f".smart_{cid}.mp4"
+        if out.exists() or (CLIPS / f"clip_{cid}.mp4").exists():
+            out = None
+            raise HTTPException(409, "Reintenta el recorte")
+        result = run(["ffmpeg", "-nostdin", "-n", "-v", "error", "-protocol_whitelist", "file", "-ss", str(r.start), "-i", str(path),
+                      "-t", str(r.end-r.start), "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "fast", "-threads", "2",
+                      "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(out)], timeout=180)
+        if result.returncode or not out.is_file():
+            raise HTTPException(422, "No se pudo crear el clip")
+        final = CLIPS / f"clip_{cid}.mp4"
+        actual_duration = probe_duration(out)
+        if actual_duration <= 0:
+            raise HTTPException(422, "El clip generado no es válido")
+        out.rename(final)
+        return {"id": cid, "url": f"/files/{final.name}", "duration": actual_duration}
+    except subprocess.TimeoutExpired:
+        if out: out.unlink(missing_ok=True)
+        raise HTTPException(504, "El recorte tardó demasiado")
+    except Exception:
+        if out: out.unlink(missing_ok=True)
+        raise
+    finally:
+        SMART_LOCK.release()
+
+
 @app.get("/api/assets")
 def list_assets():
     return [asset_info(p) for p in sorted(ASSETS.glob("*_*"), key=lambda p: p.stat().st_mtime, reverse=True)]

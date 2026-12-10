@@ -29,3 +29,7 @@ The release publishes a SHA-256 file manifest of the installed bundle. Subsequen
 ## 0.6.5
 
 The installed version is visible even offline, release notes are available in the desktop UI, and download progress reports percentage, bytes, average speed and estimated remaining time. Only updater-generated temporary installers older than seven days are cleaned before a new download. Release publication requires a smaller incremental patch specifically compatible with 0.6.4. Unsigned beta patches still require manual installation.
+
+## 0.7.0 — Smart Clips
+
+Local heuristic detection of audio peaks and visual scene changes. Import MP4/MOV/WEBM/MKV (existing 200 MB upload cap) or select a previously captured clip; analyze videos up to 30 minutes, choose 5–60-second suggestions and create a separate MP4 directly in the editor. No cloud transcription, semantic detection, or automatic live-stream/chat analysis yet. FFmpeg work is bounded by timeouts and one Smart Clips operation at a time; original media is untouched.

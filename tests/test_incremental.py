@@ -35,7 +35,7 @@ class IncrementalTests(unittest.TestCase):
                 builder.build(root, {"../escape": "hash"}, root / "patch")
 
     def test_prefer_matching_patch(self):
-        tag = "v0.7.0"
+        tag = "v99.0.0"
         def asset(name):
             return {"name": name, "browser_download_url": f"https://github.com/{updater.REPO}/releases/download/{tag}/{name}", "digest": "sha256:"+"a"*64, "size": 100}
         matching = f"ClipHunter-Patch-{updater.VERSION}-x64.exe"

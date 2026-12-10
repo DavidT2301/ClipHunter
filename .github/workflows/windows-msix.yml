@@ -49,16 +49,22 @@ jobs:
           python -m PyInstaller --noconfirm --onefile --console --name yt-dlp --collect-all yt_dlp desktop/yt_entry.py
           Copy-Item dist/yt-dlp.exe tools/
           & tools/yt-dlp.exe --version
+      - name: Collect third-party notices
+        run: python desktop/store/collect_licenses.py
       - name: Bundle desktop app
         run: |
           python -m PyInstaller --noconfirm --onedir --windowed --name ClipHunter --add-data "static;static" --add-data "tools;tools" --collect-all webview --collect-submodules uvicorn desktop.py
           if (!(Test-Path dist/ClipHunter/ClipHunter.exe)) { throw 'Missing app' }
           if (!(Test-Path dist/ClipHunter/_internal/tools/ffmpeg.exe)) { throw 'Missing FFmpeg' }
+      - name: Require corresponding source review
+        shell: pwsh
+        run: |
+          throw "Store release blocked: exact corresponding source for bundled FFmpeg and linked dependencies is not yet verified. See desktop/store/LICENSE-REVIEW.md."
       - name: Build Store package
         shell: pwsh
         run: ./desktop/store/build.ps1
       - uses: actions/upload-artifact@v5
         with:
           name: ClipsHunter-Store-MSIX
-          path: release/ClipsHunter-0.7.0-x64.msix
+          path: release/ClipsHunter-0.7.1-x64.msix
           if-no-files-found: error

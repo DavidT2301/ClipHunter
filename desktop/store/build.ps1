@@ -25,6 +25,6 @@ foreach ($icon in @(@{Name='StoreLogo';Size=50},@{Name='Square150x150Logo';Size=
 $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
 if (!$makeappx) { throw 'MakeAppx SDK tool not found' }
 New-Item -ItemType Directory -Force -Path release | Out-Null
-& $makeappx.FullName pack /d $stage /p release/ClipsHunter-0.7.0-x64.msix /o
+& $makeappx.FullName pack /d $stage /p release/ClipsHunter-0.7.1-x64.msix /o
 if ($LASTEXITCODE -ne 0) { throw 'MSIX packing failed' }
-Get-FileHash release/ClipsHunter-0.7.0-x64.msix -Algorithm SHA256
+Get-FileHash release/ClipsHunter-0.7.1-x64.msix -Algorithm SHA256

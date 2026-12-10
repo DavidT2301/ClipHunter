@@ -73,7 +73,7 @@ async def authenticate(request, call_next):
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
         if request.headers.get("Sec-Fetch-Site") == "cross-site":
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
-    if DESKTOP and not ACCOUNT_ACTIVE and request.url.path not in {"/", "/api/account/status", "/api/account/register", "/api/account/login", "/vendor/hls.min.js"}:
+    if DESKTOP and not ACCOUNT_ACTIVE and request.url.path not in {"/", "/api/account/status", "/api/account/register", "/api/account/login", "/vendor/hls.min.js", "/legal", "/legal/notices"}:
         return JSONResponse({"detail": "Inicia sesión primero"}, status_code=401)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
@@ -1113,3 +1113,16 @@ if (BASE / "static" / "hls.min.js").is_file():
 app.mount("/buffer", StaticFiles(directory=BUF))
 app.mount("/files", StaticFiles(directory=CLIPS))
 app.mount("/assets", StaticFiles(directory=ASSETS))
+
+
+@app.get("/legal")
+def legal_page():
+    return FileResponse(BASE / "static" / "legal.html")
+
+
+@app.get("/legal/notices")
+def legal_notices():
+    path = BASE / "static" / "third-party-notices.txt"
+    if not path.is_file():
+        return JSONResponse({"detail": "Build inventory unavailable"}, status_code=404)
+    return FileResponse(path, media_type="text/plain; charset=utf-8")

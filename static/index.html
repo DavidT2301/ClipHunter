@@ -82,7 +82,7 @@ label input{width:96px}
   </div>
   <div>
     <section>
-      <h2>Editor</h2>
+      <div class="row"><h2>Editor</h2><button id="undo" disabled>Deshacer</button><button id="redo" disabled>Rehacer</button></div>
       <div class="phone" id="phone">
         <video id="bg" muted playsinline></video><video id="fg" muted playsinline></video>
         <div class="pane" id="pA"><video muted playsinline></video></div>
@@ -219,7 +219,7 @@ async function refresh(){
     const d=document.createElement('div'); d.className='clip'+(current&&current.id===c.id?' sel':''); d.dataset.id=c.id;
     d.innerHTML=`<video src="${c.url}" muted preload="metadata"></video><div class="row"><span class="mute">${fmt(c.duration)}</span><button class="ed">Editar</button><button class="del">Borrar</button></div>`;
     d.querySelector('.ed').onclick=()=>select(c.id,list);
-    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){current=null;$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
+    d.querySelector('.del').onclick=async()=>{await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){historyByClip.delete(c.id);current=null;historyButtons();$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
     box.appendChild(d);
   });
   window._list=list;
@@ -227,12 +227,41 @@ async function refresh(){
 const projectKey=id=>'cliphunter:project:v1:'+id;
 const controls=['t0','t1','layout','cropx','ratio','ax','ay','az','bx','by','bz','ov'];
 let savedSnapshot='';
+const historyByClip=new Map();
+function historyState(){if(!current)return null;if(!historyByClip.has(current.id))historyByClip.set(current.id,{past:[],future:[],present:null});return historyByClip.get(current.id)}
+function historyButtons(){const h=historyState();$('undo').disabled=!h?.past.length;$('redo').disabled=!h?.future.length}
+function recordHistory(snapshot){
+  const h=historyState();if(!h||h.present===snapshot)return;
+  if(h.present!==null){h.past.push(h.present);if(h.past.length>50)h.past.shift()}
+  h.present=snapshot;h.future=[];historyButtons();
+}
+function restoreSnapshot(snapshot){
+  const state=JSON.parse(snapshot);
+  controls.forEach(key=>{if(state.controls?.[key]!=null)$(key).value=state.controls[key]});
+  texts=state.texts||[];imgs=state.imgs||[];music=state.music||null;sounds=state.sounds||[];vids=state.vids||[];
+  selTx=selIm=selVo=-1;timelineSelection=null;
+  renderTexts();renderImgs();renderAudio();renderVids();applyLayout();src.volume=Math.min(1,+$('ov').value/100);
+  savedSnapshot=snapshot;
+  try{localStorage.setItem(projectKey(current.id),snapshot)}catch(e){say('No se pudo guardar: '+e.message,1)}
+  renderTimeline();historyButtons();
+}
+function stepHistory(redo){
+  saveProject();const h=historyState();if(!h)return;
+  const from=redo?h.future:h.past,to=redo?h.past:h.future;if(!from.length)return;
+  to.push(h.present);h.present=from.pop();restoreSnapshot(h.present);
+}
+$('undo').onclick=()=>stepHistory(false);
+$('redo').onclick=()=>stepHistory(true);
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(e.key.toLowerCase()==='z'||e.key.toLowerCase()==='y'){e.preventDefault();stepHistory(e.key.toLowerCase()==='y'||e.shiftKey)}
+});
 function saveProject(){
   if(!current)return;
   try{
     const state={controls:Object.fromEntries(controls.map(id=>[id,$(id).value])),texts,imgs,music,sounds,vids};
     const serialized=JSON.stringify(state);
-    if(serialized!==savedSnapshot){localStorage.setItem(projectKey(current.id),serialized);savedSnapshot=serialized;renderTimeline()}
+    if(serialized!==savedSnapshot){localStorage.setItem(projectKey(current.id),serialized);savedSnapshot=serialized;recordHistory(serialized);renderTimeline()}
   }catch(e){say('No se pudo guardar el proyecto: '+e.message,1)}
 }
 function select(id,list){
@@ -256,7 +285,7 @@ function select(id,list){
   src.volume=Math.min(1,+$('ov').value/100);
   $('out').innerHTML='';
   document.querySelectorAll('.clip').forEach(e=>e.classList.toggle('sel',e.dataset.id===id));
-  saveProject();renderTimeline();
+  saveProject();renderTimeline();historyButtons();
 }
 document.addEventListener('input',saveProject);
 document.addEventListener('change',saveProject);

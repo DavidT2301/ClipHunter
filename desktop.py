@@ -168,8 +168,10 @@ def main():
         webview.settings["ALLOW_DOWNLOADS"] = True
         controls = WindowControls()
         window = webview.create_window("VeyClip", f"http://127.0.0.1:{port}/desktop-login?token={token}",
-                              width=1280, height=850, min_size=(850, 600), js_api=controls)
+                              width=1280, height=850, min_size=(850, 600))
         controls.window = window
+        # Expose only the callable, not the native window object graph.
+        window.expose(controls.set_fullscreen)
         closing_edits = {}
         closing = CloseCoordinator(window, closing_edits)
         window.events.closing += closing.request

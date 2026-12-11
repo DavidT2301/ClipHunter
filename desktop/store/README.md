@@ -15,3 +15,7 @@ requires confirmation in the UI and retains previously exported videos.
 F11 toggles full screen; Escape exits it. Check both keys in a Windows QA install.
 Reserve the new Store display name in Partner Center before submitting, and verify
 the branding and existing package identity in a signed flight.
+
+## 0.7.5 — Startup fix
+Expose only the fullscreen callable to the webview, not the native window object.
+Verify login, window responsiveness and F11/Escape on Windows before Store submission.

@@ -48,3 +48,14 @@ class VeyClipTests(unittest.TestCase):
         self.assertTrue(control.set_fullscreen())
         self.assertFalse(control.set_fullscreen(True))
         self.assertEqual(control.window.toggle_fullscreen.call_count, 2)
+
+    def test_native_bridge_exposes_only_fullscreen_callable(self):
+        import ast
+        source = ast.parse(Path(desktop.__file__).read_text(encoding="utf-8"))
+        calls = [node for node in ast.walk(source) if isinstance(node, ast.Call)
+                 and isinstance(node.func, ast.Attribute)]
+        create = next(node for node in calls if node.func.attr == "create_window")
+        self.assertNotIn("js_api", [kw.arg for kw in create.keywords])
+        expose = [node for node in calls if node.func.attr == "expose"]
+        self.assertEqual(len(expose), 1)
+        self.assertEqual(ast.unparse(expose[0].args[0]), "controls.set_fullscreen")

@@ -3,9 +3,9 @@
  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
  IgnorableNamespaces="uap rescap">
-  <Identity Name="DT-Studios.ClipsHunter" Publisher="CN=BD31E370-E973-4DC5-BCDC-B2F6E1A914A0" Version="0.7.3.0" ProcessorArchitecture="x64"/>
+  <Identity Name="DT-Studios.ClipsHunter" Publisher="CN=BD31E370-E973-4DC5-BCDC-B2F6E1A914A0" Version="0.7.4.0" ProcessorArchitecture="x64"/>
   <Properties>
-    <DisplayName>ClipsHunter</DisplayName>
+    <DisplayName>VeyClip</DisplayName>
     <PublisherDisplayName>DT-Studios</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Captura, detecta y edita clips de vídeo.</Description>
@@ -14,7 +14,7 @@
   <Resources><Resource Language="es-es"/><Resource Language="en-us"/></Resources>
   <Applications>
     <Application Id="ClipsHunter" Executable="ClipHunter.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="ClipsHunter" Description="Captura y edición de clips" BackgroundColor="#241B36" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
+      <uap:VisualElements DisplayName="VeyClip" Description="Captura y edición de clips" BackgroundColor="#241B36" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
     </Application>
   </Applications>
   <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>

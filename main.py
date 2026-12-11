@@ -26,7 +26,7 @@ BUFFER_SECONDS = 600  # cuánto se guarda hacia atrás (10 min)
 for d in (BUF, CLIPS, ASSETS):
     d.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="ClipsHunter")
+app = FastAPI(title="VeyClip")
 AUTH_USER = os.environ.get("CLIPHUNTER_USER", "admin")
 AUTH_PASSWORD = os.environ.get("CLIPHUNTER_PASSWORD") or secrets.token_urlsafe(24)
 if not DESKTOP and not os.environ.get("CLIPHUNTER_PASSWORD"):
@@ -98,6 +98,7 @@ def db():
     conn.execute("CREATE TABLE IF NOT EXISTS account (id INTEGER PRIMARY KEY CHECK(id=1), email TEXT, salt TEXT, digest TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS folders (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE)")
     conn.execute("CREATE TABLE IF NOT EXISTS clip_folder (clip TEXT PRIMARY KEY, folder TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS clip_names (clip TEXT PRIMARY KEY, name TEXT NOT NULL)")
     conn.execute("CREATE TABLE IF NOT EXISTS edits (clip TEXT PRIMARY KEY, snapshot TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS preferences (key TEXT PRIMARY KEY, value TEXT)")
     try:
@@ -194,6 +195,27 @@ def rename_folder(fid: str,r: FolderName):
     except sqlite3.IntegrityError:
         raise HTTPException(409,"Ya existe esa carpeta")
     return {"ok":True}
+
+@app.delete("/api/folders/{fid}")
+def delete_folder(fid: str):
+    # Removing a folder only unassigns its clips; media and edits remain intact.
+    with db() as conn:
+        if not conn.execute("DELETE FROM folders WHERE id=?", (fid,)).rowcount:
+            raise HTTPException(404, "Carpeta no encontrada")
+        conn.execute("DELETE FROM clip_folder WHERE folder=?", (fid,))
+    return {"ok": True}
+
+@app.put("/api/clips/{cid}/name")
+def rename_clip(cid: str, r: FolderName):
+    valid_id(cid)
+    name = r.name.strip()
+    if not name:
+        raise HTTPException(400, "Escribe un nombre")
+    if not (CLIPS / f"clip_{cid}.mp4").is_file():
+        raise HTTPException(404, "Clip no encontrado")
+    with db() as conn:
+        conn.execute("INSERT OR REPLACE INTO clip_names VALUES (?,?)", (cid, name))
+    return {"ok": True}
 
 @app.put("/api/clips/{cid}/folder")
 def move_clip(cid: str,r: MoveClip):
@@ -360,7 +382,7 @@ MEDIA_SHUTDOWN_LOCK = threading.Lock()
 def start_media(cmd, **kw):
     with MEDIA_LOCK:
         if MEDIA_CLOSING:
-            raise HTTPException(503, "ClipsHunter se está cerrando")
+            raise HTTPException(503, "VeyClip se está cerrando")
         if os.name == "nt" and DESKTOP:
             kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
         child = subprocess.Popen(cmd, **kw)
@@ -614,17 +636,22 @@ def list_clips():
     with db() as conn:
         mapping = dict(conn.execute("SELECT clip,folder FROM clip_folder"))
         edits = dict(conn.execute("SELECT clip,snapshot FROM edits"))
-    return [{"id": f.stem[5:], "url": f"/files/{f.name}", "duration": probe_duration(f), "folder":mapping.get(f.stem[5:]), "snapshot":edits.get(f.stem[5:])} for f in files]
+        names = dict(conn.execute("SELECT clip,name FROM clip_names"))
+    return [{"id": f.stem[5:], "url": f"/files/{f.name}", "duration": probe_duration(f), "folder":mapping.get(f.stem[5:]), "snapshot":edits.get(f.stem[5:]), "name":names.get(f.stem[5:], "Clip "+f.stem[5:])} for f in files]
 
 
 @app.delete("/api/clips/{cid}")
 def delete_clip(cid: str):
     valid_id(cid)
-    for f in CLIPS.glob(f"*{cid}*"):
-        f.unlink()
+    source = CLIPS / f"clip_{cid}.mp4"
+    if not source.is_file():
+        raise HTTPException(404, "Clip no encontrado")
+    source.unlink()
+    # Exported copies remain available; never match arbitrary substrings.
     with db() as conn:
         conn.execute("DELETE FROM clip_folder WHERE clip=?",(cid,))
         conn.execute("DELETE FROM edits WHERE clip=?",(cid,))
+        conn.execute("DELETE FROM clip_names WHERE clip=?",(cid,))
     return {"ok": True}
 
 

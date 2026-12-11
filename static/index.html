@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClipsHunter</title>
+<title>VeyClip</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"></script>
 <style>
 :root{--bg:#171a23;--panel:#212636;--line:#323a50;--text:#e9ecf4;--mute:#97a0b8;--rec:#ff4d5e;--accent:#ffc247;--ok:#5fd4a3}
@@ -78,13 +78,17 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
 .topbar{padding:10px 22px}.brandmark{background:var(--accent);color:var(--bg);box-shadow:none;border-radius:7px}.brand small{letter-spacing:.4px;font-size:11px}.nav-btn.active{color:var(--accent);border:1px solid var(--line)}button:hover{background:var(--soft);border-color:var(--accent)}button.primary,.clip .ed{background:var(--accent);color:var(--bg);border-color:var(--accent);box-shadow:none}button.primary:hover{filter:brightness(.93);background:var(--accent)}.step-number,.pill,.tour-tip{background:var(--soft);color:var(--accent)}.eyebrow{display:none}.pagehead h1{font-size:27px;letter-spacing:-.6px}.pagehead{margin-bottom:16px}section{border-radius:9px}.media-empty{background:#39342f}.play-icon{background:#ffffff16;border-color:#ffffff30}.tour-visual{background:#634b3e}.art-screen{background:#986a51}.tour-dots span.active,.status-dot{background:var(--accent)}.clip.sel{border-color:var(--accent);box-shadow:none}.clip .del{color:var(--rec)}.empty-library>span{color:var(--accent)}.header-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.folder-strip{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.folder-strip button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft)}.clip select{width:100%;font-size:12px;margin-top:6px;padding:5px}.folder-form{display:flex;gap:6px;margin-bottom:10px}.folder-form input{width:100%;min-width:0}.clip .row{gap:4px}.clip .row button{padding:4px 6px}.clip video{background:#292521}.account-dialog{width:420px;max-width:94vw;padding:26px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)}.account-dialog::backdrop{background:#201b18dc}.account-dialog input{width:100%}.account-dialog form{display:grid;gap:14px}.account-dialog h2{font-size:24px}.account-dialog p{color:var(--mute)}.account-dialog .err{min-height:20px}.tour-copy p,.section-heading p{color:var(--mute)}.tl-bar{color:white}input[type=range]{accent-color:var(--accent)}
 
 #smart-upload{box-sizing:border-box;width:min(360px,100%);min-width:0;max-width:100%;font-size:inherit;padding:7px 10px}#smart-upload::file-selector-button{font:inherit;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-right:8px;cursor:pointer}.smart-upload-label{min-width:0;max-width:100%;flex:1 1 260px}
+/* VeyClip — violet workspace, preserving light/dark preference */
+:root{--bg:#f3effc;--panel:#fff;--line:#ded5f0;--text:#25183c;--mute:#655777;--accent:#6942c5;--rec:#b83259;--soft:#eee7fb;--ok:#237653}
+:root[data-theme=dark]{--bg:#171025;--panel:#241936;--line:#49365e;--text:#f5efff;--mute:#c7b8dc;--accent:#c7a5ff;--rec:#ff8cac;--soft:#302144;--ok:#91e1bf}
+body{background:var(--bg)}.topbar{flex-wrap:wrap;gap:12px}.brandmark{background:linear-gradient(145deg,#a17af1,#6740bd);border-radius:12px}.header-actions{margin-left:auto}.pagehead h1{font-size:clamp(25px,3vw,35px)}section{border-radius:15px;box-shadow:0 6px 20px #39226b0c}.media-empty{background:radial-gradient(ellipse at top,#55348c,#1d1430 78%)}.tour-visual{background:linear-gradient(145deg,#2e194d,#6846bc)}.art-screen{background:linear-gradient(145deg,#966fe5,#6242b9)}.clip-name{display:block;overflow-wrap:anywhere;margin-bottom:7px}.folder-strip button{max-width:100%;overflow-wrap:anywhere}#folder-actions{margin-bottom:12px}.account-dialog::backdrop{background:#170e27d9}.nav-btn.active{color:var(--accent)}.clip video{background:#190f27}.eyebrow{display:block;color:var(--accent)}.tl-bar.trim{background:#7550c9}
 </style>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brandmark">CH</span><div><b>ClipsHunter</b><small>Editor de clips · Beta <span id="app-version">· v0.7.3</span></small></div></div>
+  <div class="brand"><span class="brandmark" aria-hidden="true"><svg viewBox="0 0 48 48" width="30" height="30"><path d="M7 10h10l7 19 7-19h10L29 39H19Z" fill="white"/><path d="m30 8 10 5-10 5z" fill="#d8c4ff"/></svg></span><div><b>VeyClip</b><small>Editor de clips · Beta <span id="app-version">· v0.7.4</span></small></div></div>
   <nav aria-label="Espacios de trabajo"><button id="nav-capture" class="nav-btn active" aria-pressed="true">Capturar</button><button id="nav-smart" class="nav-btn" aria-pressed="false">Smart Clips</button><button id="nav-edit" class="nav-btn" aria-pressed="false">Editar</button></nav>
-  <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><button id="legal-open">Licencias</button><button id="release-notes">Novedades</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
+  <div class="header-actions"><button id="update-check" hidden>Actualizaciones</button><progress id="update-progress" max="100" value="0" hidden aria-label="Progreso de actualización" style="width:90px;accent-color:var(--accent)"></progress><button id="legal-open">Licencias</button><button id="release-notes">Novedades</button><button id="fullscreen" aria-pressed="false" title="F11 / Escape">Pantalla completa</button><button id="theme-toggle">Modo oscuro</button><button id="account-out" hidden>Cerrar sesión</button><button id="help" class="help-btn">? <span>Guía rápida</span></button></div>
 </header>
 <div class="statusbar" role="status"><span class="status-dot"></span><div id="msg" class="mute">Listo para empezar. Carga un vídeo o una transmisión.</div></div>
 <main>
@@ -101,7 +105,7 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
           <div class="row"><label>Duración personalizada (s)<input id="bn" type="number" min="3" max="600" value="20"></label><button id="bc">Guardar clip</button><span class="mute">Atajo <kbd>C</kbd></span></div>
         </div>
       </section>
-      <section class="library-card"><div class="section-heading"><span class="step-number">3</span><div><h2>Biblioteca de clips</h2><p>Selecciona uno y pulsa Editar.</p></div></div><div class="folder-form"><input id="folder-name" type="text" maxlength="80" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto"><button id="folder-add">+ Crear</button></div><div id="folders" class="folder-strip"></div><div id="clips"><div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div></div></section>
+      <section class="library-card"><div class="section-heading"><span class="step-number">3</span><div><h2>Biblioteca de clips</h2><p>Selecciona uno y pulsa Editar.</p></div></div><div class="folder-form"><input id="folder-name" type="text" maxlength="80" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto"><button id="folder-add">+ Crear</button></div><div id="folders" class="folder-strip"></div><div class="row" id="folder-actions" hidden><button id="folder-rename">Renombrar carpeta</button><button id="folder-delete">Eliminar carpeta</button></div><div id="clips"><div class="empty-library"><span>▤</span><strong>Tu biblioteca está vacía</strong><p>Los clips que captures aparecerán aquí.</p></div></div></section>
     </div>
   </div>
   <div id="smart-page" class="workspace" hidden>
@@ -193,10 +197,10 @@ body{background:var(--bg)}nav,.clip,.empty-library,.tool-group,.vertical-preview
     </div>
   </div>
 </main>
-<dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">CH / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
-<dialog id="legal-dialog" class="account-dialog" aria-labelledby="legal-title" style="width:760px;max-width:94vw"><h2 id="legal-title">Licencias de terceros</h2><p>ClipsHunter integra componentes de terceros sujetos a sus propias licencias: FFmpeg y FFprobe, yt-dlp, Python, FastAPI, pywebview, hls.js y otras dependencias.</p><pre id="legal-notices" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto"></pre><button id="legal-close">Cerrar</button></dialog>
-<dialog id="release-dialog" class="account-dialog"><h2>Novedades de ClipsHunter</h2><p><b>0.7.3</b> · Licencias en la aplicación, selector de archivos ampliado y acceso a actualizaciones de Microsoft Store.</p><p><b>0.7.1</b> · Avisos de terceros y trazabilidad de dependencias.</p><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
-<dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a ClipsHunter</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
+<dialog id="tour" aria-labelledby="tour-title"><div class="tour-shell"><div class="tour-visual"><span class="tour-brand">VC / PRIMEROS PASOS</span><div id="tour-art" class="tour-art" aria-hidden="true"></div><span id="tour-tag" class="tour-tag"></span></div><div class="tour-copy"><div class="tour-top"><span id="tour-count" class="eyebrow"></span><button id="tour-skip" class="help-btn">Omitir ✕</button></div><h2 id="tour-title"></h2><p id="tour-text"></p><div id="tour-tip" class="tour-tip"></div><div class="tour-dots" id="tour-dots"></div><div class="row tour-actions"><button id="tour-prev">← Atrás</button><button id="tour-next" class="primary">Continuar →</button></div></div></div></dialog>
+<dialog id="legal-dialog" class="account-dialog" aria-labelledby="legal-title" style="width:760px;max-width:94vw"><h2 id="legal-title">Licencias de terceros</h2><p>VeyClip integra componentes de terceros sujetos a sus propias licencias: FFmpeg y FFprobe, yt-dlp, Python, FastAPI, pywebview, hls.js y otras dependencias.</p><pre id="legal-notices" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto"></pre><button id="legal-close">Cerrar</button></dialog>
+<dialog id="release-dialog" class="account-dialog"><h2>Novedades de VeyClip</h2><p><b>0.7.4</b> · Nueva marca VeyClip, biblioteca organizada y pantalla completa.</p><p><b>0.7.3</b> · Licencias en la aplicación, selector de archivos ampliado y acceso a actualizaciones de Microsoft Store.</p><p><b>0.7.1</b> · Avisos de terceros y trazabilidad de dependencias.</p><p><b>0.7.0</b> · Smart Clips: detección local de picos de audio y cambios de escena, previsualización y creación de clips.</p><p><b>0.6.5</b> · Mejoras de actualizaciones</p><ul><li>Versión visible en la cabecera.</li><li>Progreso, velocidad y tiempo restante.</li><li>Limpieza de descargas temporales antiguas.</li></ul><p><b>0.6.4</b> · Actualizaciones incrementales y corrección del cierre.</p><button id="release-close">Cerrar</button></dialog>
+<dialog id="account-dialog" class="account-dialog"><h2 id="account-title">Bienvenido a VeyClip</h2><p id="account-desc">Tu cuenta y tus clips se guardan en este ordenador.</p><form id="account-form"><label>Correo electrónico<input id="account-email" type="email" required autocomplete="username" maxlength="254"></label><label>Contraseña<input id="account-password" type="password" minlength="8" maxlength="256" required autocomplete="current-password"></label><button class="primary" id="account-submit">Iniciar sesión</button><div id="account-error" class="err" role="alert"></div></form><small class="mute">Cuenta local. No incluye verificación por correo ni sincronización en la nube.</small></dialog>
 <script>
 const $=id=>document.getElementById(id);
 const player=$('player'), fg=$('fg'), bg=$('bg');
@@ -230,7 +234,7 @@ $('load').onclick=async()=>{
   }catch(e){say(e.message,1);$('state').textContent='Error'}
 };
 function startPlayer(){
-  if(typeof Hls === "undefined"){say("No se cargó el reproductor. Reinicia ClipsHunter.",1);return;}
+  if(typeof Hls === "undefined"){say("No se cargó el reproductor. Reinicia VeyClip.",1);return;}
   $('player-empty').hidden=true;
   if(hls) hls.destroy();
   hls=new Hls({liveSyncDurationCount:3,backBufferLength:600});
@@ -273,8 +277,10 @@ async function refresh(){
   list.forEach(c=>{
     const d=document.createElement('div'); d.className='clip'+(current&&current.id===c.id?' sel':''); d.dataset.id=c.id;
     d.innerHTML=`<video src="${c.url}" muted preload="metadata"></video><div class="row"><span class="mute">${fmt(c.duration)}</span><button class="ed">Editar</button><button class="del">Borrar</button></div>`;
+    const name=document.createElement('strong');name.className='clip-name';name.textContent=c.name||'Clip '+c.id;d.prepend(name);
+    const rename=document.createElement('button');rename.textContent='Renombrar';rename.onclick=async()=>{const name=window.prompt('Nombre del vídeo',c.name||'Clip '+c.id);if(name===null)return;try{await flushEdits();await api('/api/clips/'+c.id+'/name',{name},'PUT');await refresh()}catch(e){say(e.message,1)}};d.querySelector('.row').append(rename);
     d.querySelector('.ed').onclick=()=>select(c.id,list);
-    d.querySelector('.del').onclick=async()=>{await flushEdits();if(dirtyEdits.has(c.id)){say('Espera a que se guarde el proyecto.',1);return}await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){historyByClip.delete(c.id);current=null;updateEditor();historyButtons();$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id))}catch{}refresh()};
+    d.querySelector('.del').onclick=async()=>{if(!window.confirm('¿Eliminar este vídeo y su edición? Los archivos exportados se conservan.'))return;try{await flushEdits();if(dirtyEdits.has(c.id)){say('Espera a que se guarde el proyecto.',1);return}await api('/api/clips/'+c.id,null,'DELETE');if(current&&current.id===c.id){historyByClip.delete(c.id);current=null;updateEditor();historyButtons();$('timeline').hidden=true;src.pause();mirrors().forEach(m=>m.pause());}try{localStorage.removeItem(projectKey(c.id));localStorage.removeItem(projectKey(c.id)+':pending')}catch{}await refresh()}catch(e){say(e.message,1)}};
     const move=document.createElement('select'); move.setAttribute('aria-label','Mover clip a proyecto');
     move.add(new Option('Sin carpeta',''));folderList.forEach(f=>move.add(new Option(f.name,f.id)));move.value=c.folder||'';
     move.onchange=async()=>{try{await api('/api/clips/'+c.id+'/folder',{folder:move.value||null},'PUT');await refresh()}catch(e){say(e.message,1)}};
@@ -313,13 +319,15 @@ function flushEdits(){
   return pendingEdit;
 }
 function paintFolders(){
-  const el=$('folders');el.replaceChildren();
+  const el=$('folders');el.replaceChildren();if(activeFolder&&!folderList.some(f=>f.id===activeFolder))activeFolder=null;$('folder-actions').hidden=!activeFolder;
   for(const f of [{id:null,name:'Todos'},...folderList]){
     const b=document.createElement('button');b.textContent=f.name;b.setAttribute('aria-pressed',String(activeFolder===f.id));
     b.onclick=()=>{activeFolder=f.id;refresh().catch(e=>say(e.message,1))};el.append(b);
   }
 }
 $('folder-add').onclick=async()=>{try{const f=await api('/api/folders',{name:$('folder-name').value});$('folder-name').value='';activeFolder=f.id;await refresh()}catch(e){say(e.message,1)}};
+$('folder-rename').onclick=async()=>{const f=folderList.find(f=>f.id===activeFolder);if(!f)return;const name=window.prompt('Nombre de la carpeta',f.name);if(name===null)return;try{await api('/api/folders/'+f.id,{name},'PUT');await refresh()}catch(e){say(e.message,1)}};
+$('folder-delete').onclick=async()=>{if(!activeFolder||!window.confirm('¿Eliminar la carpeta? Los vídeos y sus ediciones quedarán sin carpeta.'))return;try{await flushEdits();await api('/api/folders/'+activeFolder,null,'DELETE');activeFolder=null;await refresh()}catch(e){say(e.message,1)}};
 const projectKey=id=>'cliphunter:project:v1:'+id;
 const controls=['t0','t1','layout','cropx','ratio','ax','ay','az','bx','by','bz','ov'];
 let savedSnapshot='';
@@ -742,16 +750,16 @@ $('nav-smart').onclick=async()=>{
   try{
     const [clips,files]=await Promise.all([api('/api/clips'),api('/api/assets')]);const list=$('smart-source');
     smartSources=new Map();list.replaceChildren(new Option('Selecciona un vídeo',''));
-    for(const c of clips){const key='clip:'+c.id;const item={source:'clip',id:c.id,url:c.url,name:'Clip '+c.id+' · '+fmt(c.duration)};smartSources.set(key,item);list.add(new Option(item.name,key))}
+    for(const c of clips){const key='clip:'+c.id;const item={source:'clip',id:c.id,url:c.url,name:(c.name||'Clip '+c.id)+' · '+fmt(c.duration)};smartSources.set(key,item);list.add(new Option(item.name,key))}
     for(const a of files.filter(a=>a.kind==='video')){const key='asset:'+a.id;const item={source:'asset',id:a.id,url:a.url,name:a.name};smartSources.set(key,item);list.add(new Option(item.name,key))}
-    list.value=smartSource?smartSource.source+':'+smartSource.id:'';
+    if(smartSource&&!smartSources.has(smartSource.source+':'+smartSource.id))smartSetSource(null);list.value=smartSource?smartSource.source+':'+smartSource.id:'';
   }catch(e){say(e.message,1)}
 };
 $('smart-source').onchange=()=>smartSetSource(smartSources.get($('smart-source').value)||null);
 $('smart-upload').onchange=async()=>{
   const file=$('smart-upload').files[0];$('smart-upload').value='';if(!file||smartBusy)return;
   smartSetBusy(true);$('smart-status').textContent='Importando vídeo…';
-  try{if(!/\.(mp4|mov|webm|mkv)$/i.test(file.name))throw Error('Selecciona un vídeo MP4, MOV, WEBM o MKV.');const a=await upload(file);if(a.kind!=='video')throw Error('Selecciona un vídeo.');$('smart-source').value='';smartSetSource({source:'asset',id:a.id,url:a.url,name:a.name});}
+  try{if(!/\.(mp4|mov|webm|mkv)$/i.test(file.name))throw Error('Selecciona un vídeo MP4, MOV, WEBM o MKV.');const a=await upload(file);if(a.kind!=='video')throw Error('Selecciona un vídeo.');const key='asset:'+a.id;const item={source:'asset',id:a.id,url:a.url,name:a.name};smartSources.set(key,item);$('smart-source').add(new Option(item.name,key));$('smart-source').value=key;smartSetSource(item);}
   catch(e){$('smart-status').textContent=e.message}finally{smartSetBusy(false)}
 };
 $('smart-analyze').onclick=async()=>{
@@ -777,8 +785,8 @@ $('smart-analyze').onclick=async()=>{
 $('nav-edit').onclick=()=>{updateEditor();showWorkspace('edit')};
 $('url').addEventListener('keydown',e=>{if(e.key==='Enter')$('load').click()});
 const tourSteps=[
-  {title:'Bienvenido a ClipsHunter',text:'Tu estudio para transformar los mejores momentos de un directo o vídeo en clips verticales. Empieza con la captura y continúa en el editor.',tip:'No necesitas otro programa para editar y exportar.',tag:'CAPTURA · EDITA · EXPORTA',symbol:'✦',chips:['Capturar','Editar','Exportar']},
-  {title:'Conecta tu primera fuente',text:'En Capturar, pega el enlace del directo o vídeo y pulsa Conectar fuente. Cuando aparezca la reproducción, ClipsHunter guardará automáticamente un buffer de hasta diez minutos.',tip:'Espera a que el buffer tenga suficientes segundos antes de capturar.',tag:'01 / CONECTAR',symbol:'▶',chips:['URL','Conectar →','En vivo']},
+  {title:'Bienvenido a VeyClip',text:'Tu estudio para transformar los mejores momentos de un directo o vídeo en clips verticales. Empieza con la captura y continúa en el editor.',tip:'No necesitas otro programa para editar y exportar.',tag:'CAPTURA · EDITA · EXPORTA',symbol:'✦',chips:['Capturar','Editar','Exportar']},
+  {title:'Conecta tu primera fuente',text:'En Capturar, pega el enlace del directo o vídeo y pulsa Conectar fuente. Cuando aparezca la reproducción, VeyClip guardará automáticamente un buffer de hasta diez minutos.',tip:'Espera a que el buffer tenga suficientes segundos antes de capturar.',tag:'01 / CONECTAR',symbol:'▶',chips:['URL','Conectar →','En vivo']},
   {title:'Guarda el momento exacto',text:'¿Acaba de pasar algo divertido? Usa Últimos 10, 30 o 60 segundos. También puedes elegir una duración personalizada o pulsar Grabar y luego Detener.',tip:'Pulsa C en la pantalla de captura para guardar la duración personalizada.',tag:'02 / CAPTURAR',symbol:'●',chips:['10 s','30 s','60 s']},
   {title:'Dale tu estilo al clip',text:'Abre un clip de tu biblioteca con Editar. Ajusta el inicio, fin y encuadre; añade textos, vídeos, imágenes o audio desde Herramientas. La línea de tiempo te permite organizar las capas.',tip:'Reproduce el vídeo original para sincronizar la vista previa vertical.',tag:'03 / EDITAR',symbol:'▯',chips:['Recorte','Texto','Audio']},
   {title:'Exporta y comparte',text:'Cuando el resultado esté listo, pulsa Exportar vertical. Espera a que termine el render y descarga tu archivo MP4 de 1080 × 1920, listo para subirlo donde quieras.',tip:'Puedes volver a abrir esta guía desde la barra superior cuando quieras.',tag:'04 / EXPORTAR',symbol:'↗',chips:['1080 × 1920','MP4','Exportar']}
@@ -822,27 +830,39 @@ $('legal-open').onclick=async()=>{
   }catch(e){notices.textContent='No se pudieron cargar los avisos de esta compilación. Cierra y vuelve a abrir Licencias para reintentar.'}
 };
 $('legal-close').onclick=()=>$('legal-dialog').close();
+let fullscreenBusy=false;
+async function setFullscreen(exitOnly=false){
+  if(fullscreenBusy)return;fullscreenBusy=true;
+  try{
+    if(window.pywebview?.api?.set_fullscreen){const active=await window.pywebview.api.set_fullscreen(exitOnly);$('fullscreen').setAttribute('aria-pressed',String(active));}
+    else if(document.fullscreenElement)await document.exitFullscreen();
+    else if(!exitOnly)await document.documentElement.requestFullscreen();
+  }catch(e){say('Pantalla completa no disponible: '+e.message,1)}finally{fullscreenBusy=false}
+}
+$('fullscreen').onclick=()=>setFullscreen();
+document.addEventListener('fullscreenchange',()=>$('fullscreen').setAttribute('aria-pressed',String(!!document.fullscreenElement)));
+document.addEventListener('keydown',e=>{if(e.key==='F11'){e.preventDefault();setFullscreen()}else if(e.key==='Escape'&&!document.querySelector('dialog[open]'))setFullscreen(true)});
 let storeEdition=false;
 $('update-check').onclick=async()=>{
   if(storeEdition){try{await api('/api/store/updates',{});say('Microsoft Store: busca actualizaciones en Descargas.');}catch(e){say(e.message,1)}return;}
   const b=$('update-check');b.disabled=true;say('Buscando actualizaciones…');
   try{
     const x=await api('/api/updates');
-    if(!x.available){say('ClipsHunter '+x.current+' · No hay una versión nueva publicada.');return}
+    if(!x.available){say('VeyClip '+x.current+' · No hay una versión nueva publicada.');return}
     const kind=x.incremental?'actualización incremental':'instalador completo (no existe un parche para tu versión)';
-    if(!window.confirm('Descargar '+kind+' de ClipsHunter '+x.available+' ('+(x.size/1048576).toFixed(1)+' MB)?'+(x.notes?'\n\n'+x.notes:'')+'\n\nWindows verificará la firma del instalador.'))return;
+    if(!window.confirm('Descargar '+kind+' de VeyClip '+x.available+' ('+(x.size/1048576).toFixed(1)+' MB)?'+(x.notes?'\n\n'+x.notes:'')+'\n\nWindows verificará la firma del instalador.'))return;
     saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}
     await api('/api/updates/prepare',{});
     for(;;){
       const p=await api('/api/updates/progress');
       if(p.state==='error')throw Error('No se pudo descargar o verificar la actualización.');
       if(p.state==='ready'){
-        if(p.signed && window.confirm('Instalador firmado y verificado. ¿Preparar la instalación al cerrar ClipsHunter?')){
+        if(p.signed && window.confirm('Instalador firmado y verificado. ¿Preparar la instalación al cerrar VeyClip?')){
           saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar.',1);return;}
-          await api('/api/updates/install',{});say('Actualización preparada. Cierra ClipsHunter para instalarla.');return;
+          await api('/api/updates/install',{});say('Actualización preparada. Cierra VeyClip para instalarla.');return;
         }
-        say('Descarga verificada (SHA-256). Cierra ClipsHunter antes de instalar.');
-        if(window.confirm('Abrir la carpeta del instalador? Guarda tus cambios y cierra ClipsHunter antes de ejecutarlo.'))await api('/api/updates/folder',{});
+        say('Descarga verificada (SHA-256). Cierra VeyClip antes de instalar.');
+        if(window.confirm('Abrir la carpeta del instalador? Guarda tus cambios y cierra VeyClip antes de ejecutarlo.'))await api('/api/updates/folder',{});
         return;
       }
       const pct=p.total?Math.floor(p.received/p.total*100):0;
@@ -873,7 +893,7 @@ $('account-form').onsubmit=async e=>{
   finally{$('account-submit').disabled=false}
 };
 $('account-out').onclick=async()=>{try{saveProject();await flushEdits();if(dirtyEdits.size){say('Hay cambios pendientes de guardar. Reintenta antes de continuar.',1);return;}await api('/api/account/logout',{});location.reload()}catch(e){say(e.message,1)}};
-(async()=>{const a=await api('/api/account/status');registered=a.registered;storeEdition=!!a.store;if(a.required)$('update-check').hidden=false;if(a.store){$('app-version').textContent='· v'+(a.version||'0.7.3')+' · Store';$('update-check').title='Buscar actualizaciones en Microsoft Store';}if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
+(async()=>{const a=await api('/api/account/status');registered=a.registered;storeEdition=!!a.store;if(a.required)$('update-check').hidden=false;if(a.store){$('app-version').textContent='· v'+(a.version||'0.7.4')+' · Store';$('update-check').title='Buscar actualizaciones en Microsoft Store';}if(a.required&&!a.active){showAccount();return}if(a.required)$('account-out').hidden=false;await startWorkspace()})().catch(e=>say(e.message,1));
 </script>
 </body>
 </html>

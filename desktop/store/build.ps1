@@ -18,13 +18,14 @@ foreach ($icon in @(@{Name='StoreLogo';Size=50},@{Name='Square150x150Logo';Size=
   $font = New-Object System.Drawing.Font('Segoe UI', ($size * 0.28), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
   $format = New-Object System.Drawing.StringFormat
   $format.Alignment = 'Center'; $format.LineAlignment = 'Center'
-  $g.DrawString('CH', $font, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new(0,0,$size,$size), $format)
+  $points = @([System.Drawing.PointF]::new($size*.15,$size*.2),[System.Drawing.PointF]::new($size*.35,$size*.2),[System.Drawing.PointF]::new($size*.5,$size*.61),[System.Drawing.PointF]::new($size*.65,$size*.2),[System.Drawing.PointF]::new($size*.85,$size*.2),[System.Drawing.PointF]::new($size*.60,$size*.82),[System.Drawing.PointF]::new($size*.40,$size*.82))
+  $g.FillPolygon([System.Drawing.Brushes]::White, [System.Drawing.PointF[]]$points)
   $bitmap.Save("$stage/Assets/$($icon.Name).png", [System.Drawing.Imaging.ImageFormat]::Png)
   $format.Dispose(); $font.Dispose(); $g.Dispose(); $bitmap.Dispose()
 }
 $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
 if (!$makeappx) { throw 'MakeAppx SDK tool not found' }
 New-Item -ItemType Directory -Force -Path release | Out-Null
-& $makeappx.FullName pack /d $stage /p release/ClipsHunter-0.7.3-x64.msix /o
+& $makeappx.FullName pack /d $stage /p release/ClipsHunter-0.7.4-x64.msix /o
 if ($LASTEXITCODE -ne 0) { throw 'MSIX packing failed' }
-Get-FileHash release/ClipsHunter-0.7.3-x64.msix -Algorithm SHA256
+Get-FileHash release/ClipsHunter-0.7.4-x64.msix -Algorithm SHA256

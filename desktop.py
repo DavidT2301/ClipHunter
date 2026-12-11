@@ -105,6 +105,19 @@ def migrate_workspace(legacy, target):
     return target
 
 
+class WindowControls:
+    def __init__(self):
+        self.window = None
+        self.fullscreen = False
+
+    def set_fullscreen(self, exit_only=False):
+        if exit_only and not self.fullscreen:
+            return False
+        self.window.toggle_fullscreen()
+        self.fullscreen = not self.fullscreen
+        return self.fullscreen
+
+
 def main():
     # Windowed PyInstaller processes have no console streams.
     if sys.stdout is None:
@@ -150,11 +163,13 @@ def main():
         deadline = time.monotonic() + 15
         while not server.started:
             if not thread.is_alive() or time.monotonic() > deadline:
-                raise RuntimeError("No se pudo iniciar ClipsHunter.")
+                raise RuntimeError("No se pudo iniciar VeyClip.")
             time.sleep(.05)
         webview.settings["ALLOW_DOWNLOADS"] = True
-        window = webview.create_window("ClipsHunter", f"http://127.0.0.1:{port}/desktop-login?token={token}",
-                              width=1280, height=850, min_size=(850, 600))
+        controls = WindowControls()
+        window = webview.create_window("VeyClip", f"http://127.0.0.1:{port}/desktop-login?token={token}",
+                              width=1280, height=850, min_size=(850, 600), js_api=controls)
+        controls.window = window
         closing_edits = {}
         closing = CloseCoordinator(window, closing_edits)
         window.events.closing += closing.request
@@ -183,6 +198,6 @@ if __name__ == "__main__":
     except Exception as exc:
         if os.name == "nt":
             import ctypes
-            ctypes.windll.user32.MessageBoxW(None, str(exc), "ClipsHunter — Error", 0x10)
+            ctypes.windll.user32.MessageBoxW(None, str(exc), "VeyClip — Error", 0x10)
         else:
             raise

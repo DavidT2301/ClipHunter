@@ -7,6 +7,15 @@ from unittest.mock import patch
 import updater
 
 class UpdateTests(unittest.TestCase):
+    def test_integrity_rechecked_after_download(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "update.exe"
+            path.write_bytes(b"original")
+            digest = hashlib.sha256(b"original").hexdigest()
+            self.assertTrue(updater.verify_integrity(path, 8, digest))
+            path.write_bytes(b"modified")
+            self.assertFalse(updater.verify_integrity(path, 8, digest))
+
     def test_versions(self):
         self.assertGreater(updater.version_tuple("v0.10.0"), updater.version_tuple("0.5.0"))
         with self.assertRaises(ValueError):

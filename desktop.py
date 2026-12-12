@@ -186,6 +186,8 @@ def main():
         backend.store_edit(cid, backend.Snapshot(snapshot=snapshot))
     if not store_edition and backend.UPDATE_PENDING:
         # Re-check immediately before launching; normal installer UI, no silent installation.
+        if not backend.updater.verify_integrity(backend.UPDATE_PENDING, backend.UPDATE_STATE.get("size"), backend.UPDATE_STATE.get("sha256")):
+            raise RuntimeError("Integridad de actualización inválida.")
         if backend.updater.signer(backend.UPDATE_PENDING) != backend.updater.current_signer() or not backend.updater.current_signer():
             raise RuntimeError("Firma de actualización inválida.")
         args = [str(backend.UPDATE_PENDING), "/CLOSEAPPLICATIONS"]

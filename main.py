@@ -371,7 +371,7 @@ def update_worker():
             signed = False
         with UPDATE_LOCK:
             UPDATE_FILE = path
-            UPDATE_STATE.update(state="ready", version=release["version"], signed=signed, incremental=release.get("incremental", False))
+            UPDATE_STATE.update(state="ready", version=release["version"], signed=signed, incremental=release.get("incremental", False), sha256=release["sha256"], size=release["size"])
     except Exception:
         import logging
         logging.getLogger(__name__).warning("Update download failed", exc_info=True)
@@ -386,6 +386,8 @@ def update_install():
     with UPDATE_LOCK:
         if UPDATE_STATE["state"] != "ready" or not UPDATE_STATE.get("signed") or not UPDATE_FILE:
             raise HTTPException(409, "Se requiere un instalador con firma de confianza")
+        if not updater.verify_integrity(UPDATE_FILE, UPDATE_STATE.get("size"), UPDATE_STATE.get("sha256")):
+            raise HTTPException(409, "La descarga fue modificada")
         UPDATE_PENDING = UPDATE_FILE
     return {"ready": True}
 

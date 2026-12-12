@@ -125,6 +125,20 @@ def download_integrity(release, directory, progress=lambda n, total: None):
         raise
 
 
+def verify_integrity(path, expected_size, expected_hash):
+    if not isinstance(expected_size, int) or not 0 < expected_size <= MAX_BYTES:
+        return False
+    if not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+        return False
+    try:
+        if path.is_symlink() or path.stat().st_size != expected_size:
+            return False
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest() == expected_hash
+    except OSError:
+        return False
+
+
 def download_verified(release, directory):
     trusted = current_signer()
     if not trusted:

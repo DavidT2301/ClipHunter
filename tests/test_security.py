@@ -1,4 +1,5 @@
 import os
+import json
 import subprocess
 import tempfile
 import unittest
@@ -45,6 +46,13 @@ class SecurityTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(self.upload(name, data).status_code, 400)
         self.assertEqual(list(self.assets.iterdir()), [])
+
+    def test_reject_excessive_dimensions_before_decode(self):
+        info = {"format": {"format_name": "png_pipe"}, "streams": [
+            {"codec_type": "video", "width": 100000, "height": 100000}]}
+        with patch.object(main, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(info), "")) as run:
+            self.assertEqual(self.upload("huge.png", b"synthetic").status_code, 400)
+            self.assertEqual(run.call_count, 1)
 
     def test_valid_media(self):
         for name, args in [

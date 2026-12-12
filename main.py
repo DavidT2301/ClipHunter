@@ -782,6 +782,15 @@ def validate_media(path: Path, ext: str):
         info = json.loads(result.stdout)
         kinds = set(info["format"]["format_name"].split(","))
         streams = info["streams"]
+        if not isinstance(streams, list) or not 0 < len(streams) <= 32:
+            raise ValueError()
+        for stream in streams:
+            if stream.get("codec_type") == "video":
+                width, height = int(stream.get("width", 0)), int(stream.get("height", 0))
+                if not (0 < width <= 8192 and 0 < height <= 8192 and width * height <= 33_554_432):
+                    raise ValueError()
+            if stream.get("codec_type") == "audio" and not 0 < int(stream.get("channels", 0)) <= 32:
+                raise ValueError()
         expected = "audio" if ext in AUD_EXT else "video"
         if not kinds.intersection(formats[ext]) or not any(
             stream.get("codec_type") == expected and not stream.get("disposition", {}).get("attached_pic")
@@ -794,7 +803,7 @@ def validate_media(path: Path, ext: str):
                        "-t", "1", "-f", "null", "-"], timeout=25)
         if decoded.returncode:
             raise ValueError()
-    except (ValueError, KeyError, subprocess.TimeoutExpired):
+    except (ValueError, TypeError, KeyError, subprocess.TimeoutExpired):
         raise HTTPException(400, "El contenido no coincide con el formato o está dañado")
 
 

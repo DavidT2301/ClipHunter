@@ -410,6 +410,8 @@ MEDIA_SHUTDOWN_LOCK = threading.Lock()
 
 def start_media(cmd, **kw):
     with MEDIA_LOCK:
+        if len(MEDIA_PROCESSES) >= 8:
+            raise HTTPException(429, "Demasiados procesos multimedia activos")
         if MEDIA_CLOSING:
             raise HTTPException(503, "VeyClip se está cerrando")
         if os.name == "nt" and DESKTOP:
@@ -455,7 +457,7 @@ def shutdown_media():
         stop_buffer()
 
 def run(cmd, **kw):
-    timeout = kw.pop("timeout", None)
+    timeout = kw.pop("timeout", 60)
     child = start_media(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                         text=True, encoding="utf-8", errors="replace", **kw)
     try:
@@ -548,7 +550,7 @@ def valid_id(cid: str):
 
 # ---------- API ----------
 class LoadReq(BaseModel):
-    url: str
+    url: str = Field(min_length=1, max_length=8192)
 
 
 class ClipReq(BaseModel):
@@ -563,7 +565,7 @@ class Crop(BaseModel):
 
 
 class TextOv(BaseModel):
-    text: str
+    text: str = Field(max_length=4000)
     x: float = 0.5   # centro, 0..1 del ancho
     y: float = 0.8   # centro, 0..1 del alto
     size: int = 64   # px sobre un lienzo de 1080 de ancho
@@ -608,11 +610,11 @@ class ExportReq(BaseModel):
     ratio: float = 0.5      # diseño B: alto del recuadro de arriba (0.35..0.65)
     top: Crop = Crop(x=0.3)
     bottom: Crop = Crop(x=0.7)
-    texts: list[TextOv] = []
-    videos: list[VidOv] = []
-    images: list[ImgOv] = []
+    texts: list[TextOv] = Field(default_factory=list, max_length=32)
+    videos: list[VidOv] = Field(default_factory=list, max_length=32)
+    images: list[ImgOv] = Field(default_factory=list, max_length=32)
     music: Optional[AudioItem] = None
-    sounds: list[AudioItem] = []
+    sounds: list[AudioItem] = Field(default_factory=list, max_length=32)
     orig_vol: float = 1.0
 
 
@@ -1015,7 +1017,7 @@ def render_export(r: ExportReq):
     start = r.start
     end = min(r.end, clip_dur) if r.end is not None else clip_dur
     dur = end - start
-    if dur < 0.2:
+    if not 0.2 <= dur <= 1800:
         raise HTTPException(400, "El fin debe ser mayor que el inicio.")
     # --- video base ---
     if r.layout == "C":

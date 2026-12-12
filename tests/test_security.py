@@ -71,6 +71,13 @@ class SecurityTests(unittest.TestCase):
             finally:
                 main.MEDIA_PROCESSES.discard(child)
 
+    def test_export_and_source_limits(self):
+        from pydantic import ValidationError
+        with self.assertRaises(ValidationError):
+            main.ExportReq(clip_id="12345678", texts=[{"text": "x"}] * 33)
+        with self.assertRaises(ValidationError):
+            main.LoadReq(url="x" * 8193)
+
     def test_valid_media(self):
         for name, args in [
             ("image.png", ["-f","lavfi","-i","color=red:s=64x64","-frames:v","1","-threads","1"]),

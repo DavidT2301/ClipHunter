@@ -462,13 +462,25 @@ def run(cmd, **kw):
         forget_media(child)
 
 
+def safe_source(url: str):
+    from urllib.parse import urlsplit
+    try:
+        parts = urlsplit(url)
+        if parts.scheme in {"http", "https"} and parts.hostname and not parts.username and not parts.password:
+            return url
+    except ValueError:
+        pass
+    raise HTTPException(400, "Solo se admiten enlaces HTTP o HTTPS sin credenciales")
+
+
 def resolve_source(url: str):
     """Devuelve 1 o 2 URLs directas (video, y audio si vienen separados)."""
     direct = url.split("?")[0].lower().endswith((".m3u8", ".mp4", ".mkv", ".webm", ".ts"))
-    if direct or Path(url).exists():
+    safe_source(url)
+    if direct:
         return [url]
     try:
-        r = run(([str(BASE / "tools" / "yt-dlp.exe")] if getattr(sys, "frozen", False) else [sys.executable, "-m", "yt_dlp"]) + ["-f", "best[height<=1080]/best", "-g", "--no-playlist", url], timeout=60)
+        r = run(([str(BASE / "tools" / "yt-dlp.exe")] if getattr(sys, "frozen", False) else [sys.executable, "-m", "yt_dlp"]) + ["-f", "best[height<=1080]/best", "-g", "--no-playlist", "--ignore-config", "--", url], timeout=60)
     except FileNotFoundError:
         raise HTTPException(500, "Falta yt-dlp. Instálalo con: py -m pip install -U yt-dlp")
     except subprocess.TimeoutExpired:
@@ -477,7 +489,7 @@ def resolve_source(url: str):
     if r.returncode or not lines:
         err = (r.stderr.strip().splitlines() or ["yt-dlp falló"])[-1]
         raise HTTPException(400, f"No se pudo abrir el link: {err}")
-    return lines[:2]
+    return [safe_source(line) for line in lines[:2]]
 
 
 def read_segments():
@@ -490,7 +502,7 @@ def read_segments():
             dur = float(line[8:].split(",")[0])
         elif line and not line.startswith("#") and dur is not None:
             f = BUF / line
-            if f.exists():
+            if re.fullmatch(r"seg_[0-9]+\.ts", line) and f.is_file() and not f.is_symlink():
                 segs.append((f, dur))
             dur = None
     return segs
@@ -606,7 +618,7 @@ def load(req: LoadReq):
             f.unlink()
         cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-re"]
         for s in sources:
-            cmd += ["-i", s]
+            cmd += ["-protocol_whitelist", "http,https,tcp,tls,crypto", "-i", s]
         if len(sources) == 2:
             cmd += ["-map", "0:v:0", "-map", "1:a:0"]
         cmd += ["-c", "copy", "-f", "hls", "-hls_time", str(SEG_SECONDS),
@@ -645,9 +657,9 @@ def make_clip(r: ClipReq):
     chosen = segs[start:end]
     cid = uuid.uuid4().hex[:8]
     lst = CLIPS / f"{cid}.txt"
-    lst.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p, _ in chosen))
+    lst.write_text("".join(f"file '{p.resolve().as_posix().replace(chr(39), chr(39)+chr(92)+chr(39)+chr(39))}'\n" for p, _ in chosen))
     out = CLIPS / f"clip_{cid}.mp4"
-    res = run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0",
+    res = run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file", "-f", "concat", "-safe", "0",
                "-i", str(lst), "-c", "copy", str(out)])
     lst.unlink(missing_ok=True)
     if res.returncode:
@@ -1020,7 +1032,7 @@ def render_export(r: ExportReq):
         off = max(vo.offset, 0) + max(start - vo.t0, 0)
         wpx = max(16, int(1080 * clamp(vo.w, 0.05, 1))) // 2 * 2
         x, y = clamp(vo.x, 0, 1), clamp(vo.y, 0, 1)
-        extra += ["-i", str(p.resolve())]
+        extra += ["-protocol_whitelist", "file", "-i", str(p.resolve())]
         base += (f";[{n}:v]trim=start={off:.2f}:duration={d:.2f},setpts=PTS-STARTPTS+{a:.2f}/TB,scale={wpx}:-2[vo{i}];"
                  f"[{cur}][vo{i}]overlay=x='max(0,min(main_w-overlay_w,main_w*{x}-overlay_w/2))':"
                  f"y='max(0,min(main_h-overlay_h,main_h*{y}-overlay_h/2))':eof_action=pass:"
@@ -1035,7 +1047,7 @@ def render_export(r: ExportReq):
         p = find_asset(im.asset)
         wpx = max(16, int(1080 * clamp(im.w, 0.05, 1))) // 2 * 2
         x, y = clamp(im.x, 0, 1), clamp(im.y, 0, 1)
-        extra += ["-loop", "1", "-i", str(p.resolve())]
+        extra += ["-loop", "1", "-protocol_whitelist", "file", "-i", str(p.resolve())]
         base += (f";[{n}:v]format=rgba,scale={wpx}:-2[im{i}];[{cur}][im{i}]overlay="
                  f"x='max(0,min(main_w-overlay_w,main_w*{x}-overlay_w/2))':"
                  f"y='max(0,min(main_h-overlay_h,main_h*{y}-overlay_h/2))':"
@@ -1046,7 +1058,7 @@ def render_export(r: ExportReq):
           else "anullsrc=channel_layout=stereo:sample_rate=44100[a0]"]
     labels = ["[a0]"]
     if r.music:
-        extra += ["-i", str(find_asset(r.music.asset).resolve())]
+        extra += ["-protocol_whitelist", "file", "-i", str(find_asset(r.music.asset).resolve())]
         af.append(f"[{n}:a]atrim=start={max(r.music.offset, 0)},asetpts=PTS-STARTPTS,"
                   f"volume={clamp(r.music.vol, 0, 2)}[am]")
         labels.append("[am]")
@@ -1054,7 +1066,7 @@ def render_export(r: ExportReq):
     for j, sf in enumerate(r.sounds):
         if sf.at < start - 0.05 or sf.at >= end:
             continue
-        extra += ["-i", str(find_asset(sf.asset).resolve())]
+        extra += ["-protocol_whitelist", "file", "-i", str(find_asset(sf.asset).resolve())]
         af.append(f"[{n}:a]volume={clamp(sf.vol, 0, 2)},adelay={int(max(sf.at - start, 0) * 1000)}:all=1[as{j}]")
         labels.append(f"[as{j}]")
         n += 1
@@ -1089,7 +1101,7 @@ def render_export(r: ExportReq):
         fc = (base + f";[{cur}]" + (",".join(dts) if dts else "null") + ",format=yuv420p[v];" + ";".join(af))
         out = CLIPS / f"export_{r.clip_id}_{uuid.uuid4().hex}.mp4"
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", str(start), "-to", str(end),
-               "-i", str(src.resolve())] + extra + [
+               "-protocol_whitelist", "file", "-i", str(src.resolve())] + extra + [
                "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.2f}",
                "-c:v", "libx264", "-threads", "2", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-b:a", "160k",
                "-movflags", "+faststart", str(out.resolve())]

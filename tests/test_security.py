@@ -54,6 +54,14 @@ class SecurityTests(unittest.TestCase):
             self.assertEqual(self.upload("huge.png", b"synthetic").status_code, 400)
             self.assertEqual(run.call_count, 1)
 
+    def test_source_protocol_and_option_rejection(self):
+        for source in ("file:///tmp/video.mp4", "--exec=ignored", "https://user:secret@example.org/video.mp4", "concat:foo"):
+            with patch.object(main, "run") as run:
+                with self.assertRaises(main.HTTPException):
+                    main.resolve_source(source)
+                run.assert_not_called()
+        self.assertEqual(main.resolve_source("https://example.org/video.mp4"), ["https://example.org/video.mp4"])
+
     def test_valid_media(self):
         for name, args in [
             ("image.png", ["-f","lavfi","-i","color=red:s=64x64","-frames:v","1","-threads","1"]),

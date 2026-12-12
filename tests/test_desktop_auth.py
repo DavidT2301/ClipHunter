@@ -46,4 +46,7 @@ with TestClient(main.app) as c:
     assert c.get('/desktop-login?token=synthetic-token').status_code == 403
     assert c.post('/api/load', headers={'origin':'https://example.org'}, json={'url':'x'}).status_code == 403
     assert c.get('/', headers={'host':'evil.test'}).status_code == 403
+    assert c.get('/api/status', headers={'sec-fetch-site':'same-site'}).status_code == 403
+    assert c.get('/api/status', headers={'origin':'http://127.0.0.1:9999'}).status_code == 403
+    assert c.get('/api/status', headers={'sec-fetch-site':'same-origin'}).status_code == 200
 """], env=env, check=True)

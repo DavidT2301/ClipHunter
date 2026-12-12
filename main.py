@@ -37,9 +37,14 @@ if not DESKTOP and not os.environ.get("CLIPHUNTER_PASSWORD"):
 async def authenticate(request, call_next):
     # Desktop uses a one-time bootstrap and a session cookie; normal web mode stays unchanged.
     if DESKTOP:
+        if request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}:
+            return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+        origin = request.headers.get("origin")
+        if origin and origin != f"http://{os.environ.get('CLIPHUNTER_HOST')}":
+            return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
         if request.headers.get("host") != os.environ.get("CLIPHUNTER_HOST"):
             return JSONResponse({"detail": "Host no permitido"}, status_code=403)
-        if request.url.path == "/desktop-login":
+        if request.url.path == "/desktop-login" and request.method == "GET":
             global DESKTOP_BOOTSTRAP
             with DESKTOP_LOCK:
                 token = request.query_params.get("token", "")

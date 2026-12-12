@@ -62,6 +62,15 @@ class SecurityTests(unittest.TestCase):
                 run.assert_not_called()
         self.assertEqual(main.resolve_source("https://example.org/video.mp4"), ["https://example.org/video.mp4"])
 
+    def test_media_process_does_not_inherit_application_secrets(self):
+        with patch.dict(os.environ, {"CLIPHUNTER_YOUTUBE_TOKEN": "synthetic"}), patch.object(main.subprocess, "Popen") as popen:
+            child = main.start_media(["ffprobe"])
+            try:
+                self.assertNotIn("CLIPHUNTER_YOUTUBE_TOKEN", popen.call_args.kwargs["env"])
+                self.assertNotIn("CLIPHUNTER_PASSWORD", popen.call_args.kwargs["env"])
+            finally:
+                main.MEDIA_PROCESSES.discard(child)
+
     def test_valid_media(self):
         for name, args in [
             ("image.png", ["-f","lavfi","-i","color=red:s=64x64","-frames:v","1","-threads","1"]),

@@ -30,7 +30,8 @@ app = FastAPI(title="VeyClip")
 AUTH_USER = os.environ.get("CLIPHUNTER_USER", "admin")
 AUTH_PASSWORD = os.environ.get("CLIPHUNTER_PASSWORD") or secrets.token_urlsafe(24)
 if not DESKTOP and not os.environ.get("CLIPHUNTER_PASSWORD"):
-    print(f"ClipsHunter login: {AUTH_USER} / {AUTH_PASSWORD}", flush=True)
+    import logging
+    logging.getLogger(__name__).warning("Set CLIPHUNTER_PASSWORD explicitly to access development mode")
 
 
 @app.middleware("http")
@@ -411,7 +412,12 @@ def start_media(cmd, **kw):
             raise HTTPException(503, "VeyClip se está cerrando")
         if os.name == "nt" and DESKTOP:
             kw.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
-        child = subprocess.Popen(cmd, **kw)
+        # Media subprocesses do not need application authentication or OAuth credentials.
+        env = dict(kw.pop("env", os.environ))
+        for key in tuple(env):
+            if key.startswith("CLIPHUNTER_"):
+                env.pop(key)
+        child = subprocess.Popen(cmd, env=env, **kw)
         MEDIA_PROCESSES.add(child)
         return child
 

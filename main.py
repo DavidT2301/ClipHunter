@@ -728,7 +728,7 @@ def panel(c: Crop, w: int, h: int):
     asp, z = w / h, clamp(c.z, 1, 4)
     cx, cy = clamp(c.x, 0, 1), clamp(c.y, 0, 1)
     return (f"crop=w='min(iw,ih*{asp:.5f})/{z}':h='min(iw,ih*{asp:.5f})/{asp:.5f}/{z}':"
-            f"x='(iw-ow)*{cx}':y='(ih-oh)*{cy}',scale={w}:{h}")
+            f"x='(iw-ow)*{cx}':y='(ih-oh)*{cy}',scale={w}:{h}:flags=bilinear")
 
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
@@ -872,7 +872,7 @@ def smart_analyze(r: SmartRequest):
             if result.returncode:
                 raise HTTPException(422, "No se pudo analizar el audio")
             audio = list(smartclips.metadata(result.stdout, "lavfi.astats.Overall.RMS_level"))
-        result = run(common + ["-an", "-filter_threads", "1", "-vf", "fps=4,scale=320:-2,select=gt(scene\\,0.30),metadata=print:key=lavfi.scene_score:file=-", "-f", "null", "-"], timeout=240)
+        result = run(common + ["-an", "-filter_threads", "1", "-vf", "fps=4,scale=320:-2:flags=bilinear,select=gt(scene\\,0.30),metadata=print:key=lavfi.scene_score:file=-", "-f", "null", "-"], timeout=240)
         if result.returncode:
             raise HTTPException(422, "No se pudo analizar la imagen")
         scenes = list(smartclips.metadata(result.stdout, "lavfi.scene_score"))
@@ -1021,7 +1021,7 @@ def render_export(r: ExportReq):
         raise HTTPException(400, "El fin debe ser mayor que el inicio.")
     # --- video base ---
     if r.layout == "C":
-        base = ("[0:v]scale=1080:1920:force_original_aspect_ratio=increase,"
+        base = ("[0:v]scale=1080:1920:force_original_aspect_ratio=increase:flags=bilinear,"
                 f"crop=1080:1920:x='(iw-ow)*{clamp(r.crop_x, 0, 1)}':y=0[vb]")
     elif r.layout == "B":
         h1 = round(1920 * clamp(r.ratio, 0.35, 0.65) / 2) * 2
@@ -1029,8 +1029,8 @@ def render_export(r: ExportReq):
                 f"[b]{panel(r.bottom, 1080, 1920 - h1)}[tb];[ta][tb]vstack=inputs=2[vb]")
     else:
         base = ("[0:v]split=2[bg][fg];"
-                "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:6[b];"
-                "[fg]scale=1080:-2[f];[b][f]overlay=(W-w)/2:(H-h)/2[vb]")
+                "[bg]scale=1080:1920:force_original_aspect_ratio=increase:flags=bilinear,crop=1080:1920,boxblur=40:6[b];"
+                "[fg]scale=1080:-2:flags=bilinear[f];[b][f]overlay=(W-w)/2:(H-h)/2[vb]")
     # --- imágenes encima ---
     extra, n, cur, vaud = [], 1, "vb", []
     for i, vo in enumerate(r.videos):
@@ -1043,7 +1043,7 @@ def render_export(r: ExportReq):
         wpx = max(16, int(1080 * clamp(vo.w, 0.05, 1))) // 2 * 2
         x, y = clamp(vo.x, 0, 1), clamp(vo.y, 0, 1)
         extra += ["-protocol_whitelist", "file", "-i", str(p.resolve())]
-        base += (f";[{n}:v]trim=start={off:.2f}:duration={d:.2f},setpts=PTS-STARTPTS+{a:.2f}/TB,scale={wpx}:-2[vo{i}];"
+        base += (f";[{n}:v]trim=start={off:.2f}:duration={d:.2f},setpts=PTS-STARTPTS+{a:.2f}/TB,scale={wpx}:-2:flags=bilinear[vo{i}];"
                  f"[{cur}][vo{i}]overlay=x='max(0,min(main_w-overlay_w,main_w*{x}-overlay_w/2))':"
                  f"y='max(0,min(main_h-overlay_h,main_h*{y}-overlay_h/2))':eof_action=pass:"
                  f"enable='between(t,{a:.2f},{b:.2f})'[ov{i}]")
@@ -1058,7 +1058,7 @@ def render_export(r: ExportReq):
         wpx = max(16, int(1080 * clamp(im.w, 0.05, 1))) // 2 * 2
         x, y = clamp(im.x, 0, 1), clamp(im.y, 0, 1)
         extra += ["-loop", "1", "-protocol_whitelist", "file", "-i", str(p.resolve())]
-        base += (f";[{n}:v]format=rgba,scale={wpx}:-2[im{i}];[{cur}][im{i}]overlay="
+        base += (f";[{n}:v]format=rgba,scale={wpx}:-2:flags=bilinear[im{i}];[{cur}][im{i}]overlay="
                  f"x='max(0,min(main_w-overlay_w,main_w*{x}-overlay_w/2))':"
                  f"y='max(0,min(main_h-overlay_h,main_h*{y}-overlay_h/2))':"
                  f"enable='between(t,{a:.2f},{b:.2f})'[o{i}]")
@@ -1108,7 +1108,7 @@ def render_export(r: ExportReq):
                        f"fontsize={s}:fontcolor=white:box=1:boxcolor=black:boxborderw={int(s * 0.25)}:"
                        f"x='max(0,min(W-text_w,W*{x}-text_w/2))':y='max(0,min(H-text_h,H*{y}-text_h/2))':"
                        f"enable='between(t,{a:.2f},{b:.2f})'")
-        fc = (base + f";[{cur}]" + (",".join(dts) if dts else "null") + ",format=yuv420p[v];" + ";".join(af))
+        fc = ("sws_flags=bilinear;" + base + f";[{cur}]" + (",".join(dts) if dts else "null") + ",format=yuv420p[v];" + ";".join(af))
         out = CLIPS / f"export_{r.clip_id}_{uuid.uuid4().hex}.mp4"
         cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", str(start), "-to", str(end),
                "-protocol_whitelist", "file", "-i", str(src.resolve())] + extra + [
@@ -1198,7 +1198,7 @@ def complete_onboarding():
 def index():
     if DESKTOP:
         html = (BASE / "static" / "index.html").read_text(encoding="utf-8")
-        return HTMLResponse(html.replace("https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js", "/vendor/hls.min.js"))
+        return HTMLResponse(html.replace("https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.7.5/hls.min.js", "/vendor/hls.min.js"))
     return FileResponse(BASE / "static" / "index.html")
 
 

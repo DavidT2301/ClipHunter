@@ -44,8 +44,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path vendor, tools | Out-Null
-          npm pack hls.js@1.5.17 --ignore-scripts
-          python -c "import tarfile; tarfile.open('hls.js-1.5.17.tgz').extractall(filter='data')"
+          npm pack hls.js@1.7.5 --ignore-scripts
+          python -c "import hashlib,base64; actual=base64.b64encode(hashlib.sha512(open('hls.js-1.7.5.tgz','rb').read()).digest()).decode(); assert actual=='QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==', 'HLS integrity mismatch'"
+          python -c "import tarfile; tarfile.open('hls.js-1.7.5.tgz').extractall(filter='data')"
           Copy-Item package/dist/hls.min.js static/
           Copy-Item package/LICENSE static/hls-LICENSE.txt
           & tools/ffmpeg.exe -version

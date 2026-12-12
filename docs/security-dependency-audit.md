@@ -17,3 +17,10 @@ Inspected version manifests in GitHub Actions artifact 16452849140, run 48632056
 
 ## Release disposition
 Do not interpret the successful Python scan as complete dependency assurance. Track the native and hls.js findings before certification. Re-run scanning against the actual Windows build and pinned native recipe revision.
+
+
+## Follow-up: HLS and FFmpeg mitigation
+- HLS.js pinned to 1.7.5 in both Windows workflows and the UI; npm archive SHA-512 checked before extraction. Verified the archive includes dist/hls.min.js and LICENSE. Upstream release: https://github.com/video-dev/hls.js/releases/tag/v1.7.5.
+- FFmpeg CVE-2026-150646: no verified upstream fix as of this review. All application-authored scale filters use fixed bilinear scaling instead of bicubic, including export filter graph automatic conversion flags. Tested a synthetic filter graph successfully with local FFmpeg.
+- This is a mitigation of the described vulnerable path only, not a patched FFmpeg 9.1 binary. Retain release gate until upstream fix and native dependency audit are verified. Bilinear scaling can slightly change perceived sharpness. Windows WebView2 playback and the bundled FFmpeg build remain untested.
+- Regression suite: 48 Python tests and two JS suites passed.

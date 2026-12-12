@@ -48,8 +48,9 @@ jobs:
           Invoke-WebRequest 'https://go.microsoft.com/fwlink/?linkid=2124701' -OutFile vendor/WebView2.exe
           $signature = Get-AuthenticodeSignature vendor/WebView2.exe
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'WebView2 signature invalid' }
-          npm pack hls.js@1.5.17 --ignore-scripts
-          tar -xf hls.js-1.5.17.tgz
+          npm pack hls.js@1.7.5 --ignore-scripts
+          python -c "import hashlib,base64; actual=base64.b64encode(hashlib.sha512(open('hls.js-1.7.5.tgz','rb').read()).digest()).decode(); assert actual=='QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==', 'HLS integrity mismatch'"
+          tar -xf hls.js-1.7.5.tgz
           Copy-Item package/dist/hls.min.js static/
           Copy-Item package/LICENSE static/hls-LICENSE.txt
           & tools/ffmpeg.exe -version

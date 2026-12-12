@@ -78,6 +78,14 @@ class SecurityTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             main.LoadReq(url="x" * 8193)
 
+    def test_source_error_does_not_expose_provider_details(self):
+        with patch.object(main, "run", return_value=subprocess.CompletedProcess([], 1, "", "synthetic-secret")):
+            with self.assertLogs("main", level="WARNING") as logs:
+                with self.assertRaises(main.HTTPException) as error:
+                    main.resolve_source("https://example.org/watch")
+            self.assertNotIn("synthetic-secret", str(error.exception.detail))
+            self.assertNotIn("synthetic-secret", str(logs.output))
+
     def test_valid_media(self):
         for name, args in [
             ("image.png", ["-f","lavfi","-i","color=red:s=64x64","-frames:v","1","-threads","1"]),

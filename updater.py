@@ -83,7 +83,7 @@ def current_signer():
     try:
         return signer(Path(sys.executable)) if getattr(sys, "frozen", False) else None
     except (OSError, subprocess.SubprocessError, KeyError):
-        logging.getLogger(__name__).warning("Authenticode verification unavailable", exc_info=True)
+        logging.getLogger(__name__).warning("Authenticode verification unavailable")
         return None
 
 def cleanup_old_downloads(directory, now=None):
@@ -96,7 +96,7 @@ def cleanup_old_downloads(directory, now=None):
                     and path.stat().st_mtime < cutoff):
                 path.unlink()
         except OSError:
-            logging.getLogger(__name__).warning("Could not clean stale update", exc_info=True)
+            logging.getLogger(__name__).warning("Could not clean stale update")
 
 
 def download_integrity(release, directory, progress=lambda n, total: None):

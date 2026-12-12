@@ -1,6 +1,6 @@
 """ClipsHunter - Fase 1: buffer en vivo, clips al instante, recorte y exportación vertical."""
 import re, shutil, subprocess, sys, threading, time, uuid, os, secrets, base64, binascii
-import hashlib, json, sqlite3
+import hashlib, json, sqlite3, logging
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
@@ -315,7 +315,7 @@ def check_update():
                 "notes": release.get("notes", "") if release else "", "incremental": bool(release and release.get("incremental")), "size": release["size"] if release else 0, "trusted": bool(updater.current_signer()), "release_url": updater.RELEASE_PAGE}
     except Exception as exc:
         import logging
-        logging.getLogger(__name__).warning("Update check failed", exc_info=True)
+        logging.getLogger(__name__).warning("Update check failed")
         from urllib.error import HTTPError, URLError
         if isinstance(exc, HTTPError):
             message = f"GitHub no respondió correctamente (HTTP {exc.code}). Intenta más tarde."
@@ -374,7 +374,7 @@ def update_worker():
             UPDATE_STATE.update(state="ready", version=release["version"], signed=signed, incremental=release.get("incremental", False), sha256=release["sha256"], size=release["size"])
     except Exception:
         import logging
-        logging.getLogger(__name__).warning("Update download failed", exc_info=True)
+        logging.getLogger(__name__).warning("Update download failed")
         with UPDATE_LOCK:
             UPDATE_STATE.update(state="error")
 
@@ -497,8 +497,8 @@ def resolve_source(url: str):
         raise HTTPException(400, "Tardó demasiado en abrir el link.")
     lines = [l.strip() for l in r.stdout.splitlines() if l.strip()]
     if r.returncode or not lines:
-        err = (r.stderr.strip().splitlines() or ["yt-dlp falló"])[-1]
-        raise HTTPException(400, f"No se pudo abrir el link: {err}")
+        logging.getLogger(__name__).warning("Source resolution failed; exit=%s", r.returncode)
+        raise HTTPException(400, "No se pudo abrir el link")
     return [safe_source(line) for line in lines[:2]]
 
 
@@ -635,8 +635,7 @@ def load(req: LoadReq):
                 "-hls_list_size", str(BUFFER_SECONDS // SEG_SECONDS),
                 "-hls_flags", "delete_segments",
                 "-hls_segment_filename", str(BUF / "seg_%06d.ts"), str(BUF / "index.m3u8")]
-        with open(DATA / "ffmpeg.log", "wb") as log:
-            proc = start_media(cmd, stderr=log, stdin=subprocess.DEVNULL)
+        proc = start_media(cmd, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
     return {"ok": True}
 
 
@@ -674,7 +673,8 @@ def make_clip(r: ClipReq):
     lst.unlink(missing_ok=True)
     if res.returncode:
         out.unlink(missing_ok=True)
-        raise HTTPException(500, "No se pudo crear el clip: " + res.stderr[-200:])
+        logging.getLogger(__name__).warning("Clip creation failed; exit=%s", res.returncode)
+        raise HTTPException(500, "No se pudo crear el clip")
     return {"id": cid, "url": f"/files/{out.name}", "duration": probe_duration(out)}
 
 
@@ -1132,8 +1132,8 @@ def render_export(r: ExportReq):
             f.unlink(missing_ok=True)
     if res.returncode:
         out.unlink(missing_ok=True)
-        (DATA / "export_error.log").write_text(res.stderr, encoding="utf-8")
-        raise HTTPException(500, "Error al exportar: " + res.stderr[-300:])
+        logging.getLogger(__name__).warning("Export failed; exit=%s", res.returncode)
+        raise HTTPException(500, "No se pudo exportar el vídeo")
     return {"url": f"/files/{out.name}", "duration": probe_duration(out), "encoder": encoder}
 
 

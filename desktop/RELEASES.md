@@ -1,4 +1,6 @@
-# ClipsHunter desktop release and update process
+# VeyClip desktop — standalone release and update history
+
+This document describes the historical independent EXE distribution. The current Store candidate is 0.7.5.0; see [Store documentation](store/README.md). Store updates are managed by Microsoft, not by the GitHub updater.
 
 Version 0.6.0 adds an opt-in update check. The app queries the latest non-prerelease GitHub release, requires a strictly newer numeric version and the fixed installer asset name, bounds download size, checks GitHub's SHA-256 asset digest and Windows Authenticode validity, then pins the signer certificate to the certificate of the currently installed ClipsHunter executable. No update runs from an unsigned bootstrap build. Certificate renewal changing the certificate fingerprint requires a new manually installed trusted bootstrap version.
 

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -15,7 +15,7 @@ BASE = Path(__file__).parent
 DATA = Path(os.environ.get("CLIPHUNTER_DATA", str(BASE / "data")))
 DESKTOP = os.environ.get("CLIPHUNTER_DESKTOP") == "1"
 STORE_EDITION = DESKTOP and os.environ.get("CLIPHUNTER_STORE") == "1"
-DESKTOP_BOOTSTRAP = os.environ.get("CLIPHUNTER_BOOTSTRAP", "")
+DESKTOP_BOOTSTRAP = os.environ.pop("CLIPHUNTER_BOOTSTRAP", "")
 DESKTOP_COOKIE = secrets.token_urlsafe(32) if DESKTOP else ""
 DESKTOP_LOCK = threading.Lock()
 ACCOUNT_ACTIVE = False
@@ -54,7 +54,9 @@ async def authenticate(request, call_next):
     # Protect API, media, static content and documentation alike.
     header = request.headers.get("Authorization", "")
     scheme, _, token = header.partition(" ")
-    valid = DESKTOP and secrets.compare_digest(request.cookies.get("cliphunter_session", "").encode(), DESKTOP_COOKIE.encode())
+    with DESKTOP_LOCK:
+        valid = DESKTOP and secrets.compare_digest(request.cookies.get("cliphunter_session", "").encode(), DESKTOP_COOKIE.encode())
+        account_active = ACCOUNT_ACTIVE
     if not DESKTOP and scheme.lower() == "basic":
         try:
             raw = base64.b64decode(token, validate=True)
@@ -73,7 +75,7 @@ async def authenticate(request, call_next):
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
         if request.headers.get("Sec-Fetch-Site") == "cross-site":
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
-    if DESKTOP and not ACCOUNT_ACTIVE and request.url.path not in {"/", "/api/account/status", "/api/account/register", "/api/account/login", "/vendor/hls.min.js", "/legal", "/legal/notices"}:
+    if DESKTOP and not account_active and request.url.path not in {"/", "/api/account/status", "/api/account/register", "/api/account/login", "/vendor/hls.min.js", "/legal", "/legal/notices"}:
         return JSONResponse({"detail": "Inicia sesión primero"}, status_code=401)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
@@ -122,8 +124,22 @@ def account_status():
         row = conn.execute("SELECT email FROM account WHERE id=1").fetchone()
     return {"required": True, "registered": bool(row), "active": ACCOUNT_ACTIVE, "store": STORE_EDITION, "version": updater.VERSION, "email": row[0] if row and ACCOUNT_ACTIVE else None}
 
+def require_current_session(request: Request):
+    if not secrets.compare_digest(request.cookies.get("cliphunter_session", "").encode(), DESKTOP_COOKIE.encode()):
+        raise HTTPException(403, "Sesión no válida")
+
+
+def rotate_session(response: Response, active: bool):
+    """Invalidate the previous browser credential at each account transition."""
+    global DESKTOP_COOKIE, ACCOUNT_ACTIVE
+    DESKTOP_COOKIE = secrets.token_urlsafe(32)
+    ACCOUNT_ACTIVE = active
+    response.set_cookie("cliphunter_session", DESKTOP_COOKIE, httponly=True,
+                        samesite="strict", path="/")
+
+
 @app.post("/api/account/register")
-def register(r: Credentials):
+def register(r: Credentials, response: Response, request: Request):
     global ACCOUNT_ACTIVE
     if not DESKTOP:
         raise HTTPException(404)
@@ -131,32 +147,37 @@ def register(r: Credentials):
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         raise HTTPException(400, "Correo inválido")
     with DESKTOP_LOCK, db() as conn:
+        require_current_session(request)
         if conn.execute("SELECT id FROM account").fetchone():
             raise HTTPException(409, "Ya existe una cuenta local")
         salt = secrets.token_hex(16)
         conn.execute("INSERT INTO account VALUES (1,?,?,?)", (email, salt, password_digest(r.password, salt)))
-    ACCOUNT_ACTIVE = True
+        rotate_session(response, True)
     return {"email": email}
 
 @app.post("/api/account/login")
-def login(r: Credentials):
+def login(r: Credentials, response: Response, request: Request):
     global ACCOUNT_ACTIVE, LOGIN_NEXT
     if not DESKTOP:
         raise HTTPException(404)
     with DESKTOP_LOCK, db() as conn:
+        require_current_session(request)
         if time.monotonic() < LOGIN_NEXT:
             raise HTTPException(429, "Espera unos segundos")
         LOGIN_NEXT = time.monotonic() + 2
         row = conn.execute("SELECT email,salt,digest FROM account WHERE id=1").fetchone()
         if not row or not secrets.compare_digest(password_digest(r.password,row[1]),row[2]) or r.email.strip().lower() != row[0]:
             raise HTTPException(401, "Correo o contraseña incorrectos")
-        ACCOUNT_ACTIVE = True
+        rotate_session(response, True)
     return {"email": row[0]}
 
 @app.post("/api/account/logout")
-def logout():
+def logout(response: Response, request: Request):
     global ACCOUNT_ACTIVE
-    ACCOUNT_ACTIVE = False
+    if DESKTOP:
+        with DESKTOP_LOCK:
+            require_current_session(request)
+            rotate_session(response, False)
     stop_buffer()
     return {"ok": True}
 

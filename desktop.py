@@ -129,8 +129,9 @@ def main():
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
     data = Path(os.environ["LOCALAPPDATA"]) / "ClipHunterDesktop" / "data"
     store_edition = (base / "store-edition").is_file()
+    alpha_qa = (base / "alpha-qa").is_file()
     if store_edition:
-        data = store_data_directory(data)
+        data = store_data_directory(data.parent / "alpha-qa-empty" if alpha_qa else data)
         os.environ["CLIPHUNTER_STORE"] = "1"
     else:
         os.environ.pop("CLIPHUNTER_STORE", None)
@@ -156,6 +157,8 @@ def main():
     port = sock.getsockname()[1]
     os.environ["CLIPHUNTER_HOST"] = f"127.0.0.1:{port}"
     import main as backend
+    if alpha_qa:
+        backend.updater.VERSION = "0.9.0-alpha.1"
     server = uvicorn.Server(uvicorn.Config(backend.app, log_config=None, access_log=False, timeout_graceful_shutdown=5))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
@@ -167,7 +170,7 @@ def main():
             time.sleep(.05)
         webview.settings["ALLOW_DOWNLOADS"] = True
         controls = WindowControls()
-        window = webview.create_window("VeyClip", f"http://127.0.0.1:{port}/desktop-login?token={token}",
+        window = webview.create_window("VeyClip Alpha QA" if alpha_qa else "VeyClip", f"http://127.0.0.1:{port}/desktop-login?token={token}",
                               width=1280, height=850, min_size=(850, 600))
         controls.window = window
         # Expose only the callable, not the native window object graph.
